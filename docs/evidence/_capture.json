@@ -1,0 +1,142 @@
+{
+  "view": {
+    "width": 1280,
+    "height": 720
+  },
+  "backdrop": "#101418",
+  "captured": [
+    {
+      "file": "01-flashbang.png",
+      "bytes": 243539,
+      "width": 1264,
+      "height": 681,
+      "note": "Explosion burst (first white pulse tail and burst)"
+    },
+    {
+      "file": "02-element-of-surprise.png",
+      "bytes": 151577,
+      "width": 1264,
+      "height": 681,
+      "note": "Shock burst and text stamp over the live camera"
+    },
+    {
+      "file": "03-naruto-disappear.png",
+      "bytes": 102864,
+      "width": 1264,
+      "height": 681,
+      "note": "Clean-plate empty room with smoke/leaf mark (disappeared)"
+    },
+    {
+      "file": "04-wood-log.png",
+      "bytes": 140549,
+      "width": 1264,
+      "height": 681,
+      "note": "Original wood log on the clean plate with smoke"
+    },
+    {
+      "file": "05-instant-transmission.png",
+      "bytes": 108453,
+      "width": 1264,
+      "height": 681,
+      "note": "Gesture and aura over the live camera"
+    },
+    {
+      "file": "05-instant-transmission-hidden.png",
+      "bytes": 99483,
+      "width": 1264,
+      "height": 681,
+      "note": "Hidden phase on the clean plate with countdown"
+    },
+    {
+      "file": "06-emergency-meeting.png",
+      "bytes": 312344,
+      "width": 1264,
+      "height": 681,
+      "note": "Freeze frame with red emergency banner"
+    },
+    {
+      "file": "07-za-warudo.png",
+      "bytes": 422404,
+      "width": 1264,
+      "height": 681,
+      "note": "Sepia freeze frame with gold clock"
+    },
+    {
+      "file": "08-you-died.png",
+      "bytes": 123413,
+      "width": 1264,
+      "height": 681,
+      "note": "Desaturated freeze frame with title"
+    },
+    {
+      "file": "09-fake-bsod.png",
+      "bytes": 39275,
+      "width": 1264,
+      "height": 681,
+      "note": "Fake blue screen overlay"
+    },
+    {
+      "file": "10-rage-quit.png",
+      "bytes": 70029,
+      "width": 1264,
+      "height": 681,
+      "note": "Shake, red burst and flying controller"
+    },
+    {
+      "file": "11-anime-power-up.png",
+      "bytes": 449424,
+      "width": 1264,
+      "height": 681,
+      "note": "Speed lines and aura"
+    },
+    {
+      "file": "12-buffering.png",
+      "bytes": 29259,
+      "width": 1264,
+      "height": 681,
+      "note": "Pixelated freeze with spinner"
+    },
+    {
+      "file": "13-censored.png",
+      "bytes": 38018,
+      "width": 1264,
+      "height": 681,
+      "note": "Mosaic patch and CENSORED stamp"
+    },
+    {
+      "file": "14-shock-punch-in.png",
+      "bytes": 95397,
+      "width": 1264,
+      "height": 681,
+      "note": "Zoomed punch-in frame with impact stamp"
+    },
+    {
+      "file": "15-boss-intro.png",
+      "bytes": 34662,
+      "width": 1264,
+      "height": 681,
+      "note": "Boss name card and draining health bar"
+    },
+    {
+      "file": "16-togi-sunflower.png",
+      "bytes": 218631,
+      "width": 1264,
+      "height": 681,
+      "note": "Original two-figure placeholder phase"
+    },
+    {
+      "file": "16-togi-sunflower-flower.png",
+      "bytes": 298381,
+      "width": 1264,
+      "height": 681,
+      "note": "Original sunflower phase after the fade"
+    },
+    {
+      "file": "03-naruto-disappear-fallback.png",
+      "bytes": 69279,
+      "width": 1264,
+      "height": 681,
+      "note": "No clean plate: limited smoke-only fallback; camera stays visible"
+    }
+  ]
+}

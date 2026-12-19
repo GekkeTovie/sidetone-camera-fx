@@ -1,0 +1,25 @@
+{
+  "id": "sidetone-test-echo",
+  "name": "SideTone Test Echo",
+  "version": "0.1.0",
+  "description": "Local test extension that records sound.play events",
+  "icon": "icon.png",
+  "entry": "main.mjs",
+  "permissions": [
+    { "name": "obs", "reason": "Test permission for the OBS contract." },
+    { "name": "local-overlay", "reason": "Test permission for the local overlay contract." }
+  ],
+  "triggers": ["sound.play"],
+  "sounds": "any",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "echoLabel": {
+        "type": "string",
+        "title": "Echo label",
+        "description": "Label added to the local test log.",
+        "default": "echo"
+      }
+    }
+  }
+}

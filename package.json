@@ -1,0 +1,29 @@
+{
+  "name": "sidetone-camera-fx",
+  "productName": "SideTone Camera FX",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "author": "GekkeTovie",
+  "description": "Companion app that plays camera effects on the OBS Virtual Camera from SideTone deck triggers.",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "start": "npm run build && electron .",
+    "package:release": "node scripts/package-release.mjs",
+    "package:verify": "node scripts/verify-package.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/ws": "^8.5.13",
+    "adm-zip": "^0.6.1",
+    "electron": "^33.4.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.7.2"
+  }
+}

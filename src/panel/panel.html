@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SideTone Camera FX · Panel</title>
+  <link rel="stylesheet" href="panel.css">
+  <script src="panel.js" defer></script>
+</head>
+<body>
+  <div class="panel" id="panel" data-demo="false">
+    <header class="panel-head">
+      <div class="panel-head-main">
+        <p class="eyebrow">SideTone extension</p>
+        <h1 class="panel-title">SideTone Camera FX</h1>
+        <p class="panel-lede">Camera effects on the OBS scene <strong>SideTone Camera FX</strong>, triggered by a sound playing in SideTone. The camera itself always stays visible.</p>
+      </div>
+      <div class="panel-head-side">
+        <span class="version" id="panel-version">v0.1.0</span>
+        <span class="status-pill" id="status-pill" data-state="off" role="status" aria-live="polite">Off</span>
+      </div>
+    </header>
+
+    <p class="demo-banner" id="demo-banner" hidden>Preview mode: no SideTone shell found. Changes stay local to this window.</p>
+
+    <section class="card status-card" aria-labelledby="status-title">
+      <div class="card-head">
+        <h2 id="status-title">Status</h2>
+        <div class="head-actions">
+          <button type="button" class="btn btn-quiet" id="btn-refresh-sounds" title="Reload the SideTone sound library">Refresh library</button>
+          <button type="button" class="btn btn-quiet" id="btn-clean-plate" title="Capture an empty-room frame for the disappear actions">Capture clean plate</button>
+        </div>
+      </div>
+      <div class="status-line">
+        <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+        <p class="status-message" id="status-message">Connecting to the SideTone extension shell…</p>
+      </div>
+      <div class="error-box" id="error-box" hidden>
+        <p class="error-title"><span id="error-code">ERROR</span></p>
+        <p class="error-copy" id="error-message"></p>
+        <p class="error-hint" id="error-hint"></p>
+      </div>
+      <dl class="status-grid">
+        <div class="status-item">
+          <dt>OBS</dt>
+          <dd id="obs-status">Unknown</dd>
+        </div>
+        <div class="status-item">
+          <dt>Overlay</dt>
+          <dd id="overlay-status">Unknown</dd>
+        </div>
+        <div class="status-item">
+          <dt>Last latency</dt>
+          <dd id="latency-status">—</dd>
+        </div>
+        <div class="status-item">
+          <dt>Permissions</dt>
+          <dd id="permissions-status">—</dd>
+        </div>
+      </dl>
+      <div class="overlay-url-row">
+        <label for="overlay-url" class="field-label">Overlay URL for the OBS Browser Source</label>
+        <div class="copy-row">
+          <input type="text" id="overlay-url" class="mono" readonly placeholder="Not started yet" aria-describedby="overlay-url-hint">
+          <button type="button" class="btn" id="btn-copy-url">Copy</button>
+        </div>
+        <p class="field-hint" id="overlay-url-hint">This URL belongs in the Browser Source <em>SideTone Camera FX Overlay</em> on the scene <em>SideTone Camera FX</em>. The token changes on every start.</p>
+      </div>
+      <div class="test-row">
+        <label for="test-action" class="field-label">Test an action without a sound</label>
+        <div class="copy-row">
+          <select id="test-action" aria-label="Choose an action to test"></select>
+          <button type="button" class="btn btn-primary" id="btn-test-action">Test</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="per-sound-title">
+      <div class="card-head">
+        <div>
+          <h2 id="per-sound-title">Per sound</h2>
+          <p class="card-lede">Choose which camera action fires for each sound. A sound without a choice does nothing. Choices are stored locally in <code>extensions.json</code> and never travel inside a soundpack.</p>
+        </div>
+      </div>
+      <div class="search-row">
+        <label for="sound-search" class="visually-hidden">Search sounds</label>
+        <input type="search" id="sound-search" placeholder="Search by sound name or id…" autocomplete="off">
+        <span class="count" id="sound-count" aria-live="polite"></span>
+      </div>
+      <div class="sound-list" id="sound-list">
+        <p class="empty-note">Loading sounds…</p>
+      </div>
+      <p class="empty-note" id="sounds-empty" hidden>No sounds found. Open SideTone to load your library or click <strong>Refresh library</strong>.</p>
+    </section>
+
+    <section class="card" aria-labelledby="settings-title">
+      <div class="card-head">
+        <div>
+          <h2 id="settings-title">Settings</h2>
+          <p class="card-lede">These fields come from the schema in the manifest. The safety limits always apply: at most 65% white, at most 2 pulses and at least 1.2 seconds of cooldown.</p>
+        </div>
+      </div>
+      <form id="settings-form" novalidate>
+        <div class="settings-grid" id="settings-fields"></div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" id="btn-save-settings">Save changes</button>
+          <button type="button" class="btn btn-quiet" id="btn-reset-settings">Reset</button>
+          <span class="save-note" id="settings-note" aria-live="polite"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="log-title">
+      <div class="card-head">
+        <div>
+          <h2 id="log-title">Recent triggers</h2>
+          <p class="card-lede">The last twenty triggers with time, sound, action, result and latency (from trigger to visible effect).</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Sound</th>
+              <th scope="col">Action</th>
+              <th scope="col">Result</th>
+              <th scope="col">Latency</th>
+            </tr>
+          </thead>
+          <tbody id="log-body"></tbody>
+        </table>
+        <p class="empty-note" id="log-empty">No triggers received yet.</p>
+      </div>
+    </section>
+
+    <dialog id="flash-dialog" aria-labelledby="flash-dialog-title" aria-describedby="flash-dialog-copy">
+      <div class="dialog-body">
+        <h2 class="dialog-title" id="flash-dialog-title">Enable Flashbang?</h2>
+        <p class="dialog-copy" id="flash-dialog-copy">Flashbang uses bright white flashes over your camera image. It can cause discomfort for people with photosensitivity, migraine or epilepsy.</p>
+        <p class="dialog-warning">The limits stay active: at most 65% white, at most 2 pulses and at least 1.2 seconds between flashes. Enable Flashbang only if this is safe for you and your viewers.</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" id="flash-cancel">Cancel</button>
+          <button type="button" class="btn btn-primary" id="flash-confirm">I understand, enable it</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+</body>
+</html>

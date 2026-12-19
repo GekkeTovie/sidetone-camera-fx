@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SideTone Camera FX</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <aside class="rail" aria-label="Navigation">
+      <div class="brand">
+        <span class="brand-name">SideTone</span>
+        <span class="brand-sub">Camera FX</span>
+      </div>
+      <nav class="nav" aria-label="Main menu">
+        <button type="button" class="nav-button" data-tab="overview" aria-current="page">Overview</button>
+        <button type="button" class="nav-button" data-tab="actions">Actions</button>
+        <button type="button" class="nav-button" data-tab="bindings">Bindings</button>
+        <button type="button" class="nav-button" data-tab="settings">Settings</button>
+      </nav>
+      <div class="rail-foot">
+        <p class="rail-state" id="rail-state">Connecting to the host...</p>
+        <p class="rail-note">The camera layer always stays on. Effects draw on top of the live camera.</p>
+      </div>
+    </aside>
+
+    <div class="stage">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="page-title" id="page-title">Overview</h1>
+          <div class="top-status" id="top-status" aria-live="polite"></div>
+        </div>
+        <div class="topbar-right">
+          <button type="button" class="btn btn-danger" id="panic-button" title="Stop all camera effects immediately">Emergency stop</button>
+        </div>
+      </header>
+
+      <main class="view-wrap">
+        <div id="view">
+          <p class="loading-note">Loading...</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="flash-dialog" aria-labelledby="flash-dialog-title">
+    <div class="dialog-body">
+      <h2 class="dialog-title" id="flash-dialog-title">Turn on Flashbang?</h2>
+      <p class="dialog-copy">Flashbang uses bright white flashes on top of your camera image. This can cause discomfort with photosensitivity, migraine or epilepsy.</p>
+      <p class="dialog-warning">The safety limits always remain active: at most 65% white, at most 2 pulses and at least 1.2 seconds between two flashes. Turn Flashbang on only if you are sure this is safe for you and your viewers.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="flash-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="flash-confirm">I understand, turn Flashbang on</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toasts" aria-live="polite" aria-atomic="false"></div>
+</body>
+</html>

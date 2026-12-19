@@ -1,0 +1,38 @@
+{
+  "files": [
+    {
+      "file": "ui-panel.png",
+      "bytes": 93033
+    },
+    {
+      "file": "ui-panel-narrow.png",
+      "bytes": 87025
+    },
+    {
+      "file": "ui-companion.png",
+      "bytes": 110914
+    },
+    {
+      "file": "ui-companion-actions.png",
+      "bytes": 106491
+    },
+    {
+      "file": "ui-companion-bindings.png",
+      "bytes": 74843
+    }
+  ],
+  "panel": true,
+  "companion": {
+    "method": "real Electron app via remote debugging (CDP), mock OBS, temp SIDETONE_USER_DATA"
+  },
+  "method": {
+    "overlay": "Real Electron BrowserWindow rendering the unmodified src/overlay/overlay.html served by the real CameraHost/CameraEngine with mock OBS (no OBS Studio on this PC). The overlay page is shown over a dark backdrop instead of a live camera feed.",
+    "panel": "Real Electron render of src/panel/panel.html in standalone preview mode (demo context; no SideTone shell).",
+    "companion": "real Electron app via remote debugging (CDP), mock OBS, temp SIDETONE_USER_DATA"
+  },
+  "limitations": [
+    "Overlay screenshots use a dark backdrop instead of a live camera feed; the mock camera room is shown inside clean-plate/freeze screenshots.",
+    "No real OBS Studio, virtual camera output or real SideTone Addons host involved.",
+    "Companion capture uses a mock OBS and temp SideTone data (library/deck fixtures)."
+  ]
+}

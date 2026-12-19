@@ -1,0 +1,113 @@
+# Security and safety
+
+SideTone Camera FX runs as a SideTone extension (or as the standalone companion) and
+opens a local overlay server and an OBS WebSocket connection. This document lists what
+it does, what it never does, and which data stays local. It is not a security
+certification and not medical advice.
+
+## Permissions and consent
+
+Manifest permissions are objects with a one-line reason:
+
+```json
+[
+  { "name": "obs", "reason": "Connects to OBS to run the action you chose." },
+  { "name": "local-overlay", "reason": "Starts a local server for the overlay in OBS." }
+]
+```
+
+- SideTone shows both permissions to the user and lets them grant or refuse each.
+- If `obs` or `local-overlay` is refused (or the shell provides no permissions object),
+  the extension reports `needs_setup` with code `PERMISSION_DENIED`. It opens **no
+  port** and makes **no OBS connection**.
+- The extension owns its OBS connection and overlay server; SideTone does not proxy OBS
+  actions.
+- No permission gates are bypassed; the permission check runs before the overlay server
+  or OBS client is created.
+
+## Network and access
+
+- **Localhost only.** The overlay HTTP + WebSocket server listens only on `127.0.0.1`
+  on a random free port. No LAN or internet listener.
+- **Session token.** Each activation generates a random 24-byte hex token. The overlay
+  page, the WebSocket (`/ws`) and the clean-plate URL require it; a wrong or missing
+  token gives HTTP 401/403 or is rejected. Static overlay files contain no secret and
+  are served from the same local host.
+- **HTTP methods.** Only `GET` and `HEAD`. Paths resolve inside the overlay folder;
+  path traversal is rejected. The clean plate is served only as a safe basename inside
+  `<dataDir>/assets`.
+- **No external sources.** Overlay, panel and companion UI load no external URLs,
+  fonts, scripts, analytics or telemetry. The overlay has no audio and no network
+  traffic beyond the local host. The panel is a local HTML/CSS/JS page in an isolated
+  frame with no inline scripts and no remote resources.
+- **No telemetry.** The extension sends no data anywhere except the configured local
+  OBS WebSocket.
+
+## OBS connection
+
+- **WebSocket 5.x on localhost.** Default `ws://127.0.0.1:4455` (configurable). The OBS
+  password is used in the OBS SHA-256 challenge-response and never logged or written to
+  settings files by the extension.
+- **Password storage.** In extension mode the password is read from the shell's local
+  secret store (`storage.getSecret('obsPassword')`) if available; it is never sent to
+  the overlay, panel or logs. In standalone companion mode Electron `safeStorage`
+  (DPAPI on Windows) stores it in a separate encrypted file; if unavailable it stays in
+  memory for the session only (`session-only`). The UI never reads the password back.
+- **Allowed OBS requests:** `GetVersion`, `GetVirtualCamStatus`, `StartVirtualCam`,
+  `StopVirtualCam`, `GetSceneList`, `CreateScene`, `GetInputList`, `CreateInput`,
+  `GetSceneItemList`, `GetSceneItemId`, `CreateSceneItem`, `SetSceneItemIndex`,
+  `SetInputSettings`, `GetSourceScreenshot`, `PressInputPropertiesButton`.
+- **Forbidden requests, never used:** `SetCurrentProgramScene`, `RemoveSceneItem`,
+  `SetSceneItemEnabled`, `SetSceneItemTransform`, `Toggle*`. The extension never closes
+  OBS, starts/stops streams or recordings, removes sources, or changes the user's
+  program scene.
+- **Only the own scene.** `SetSceneItemIndex`, `SetInputSettings` and `CreateSceneItem`
+  are applied only to the scene `SideTone Camera FX` and its own camera/Browser Source.
+  An existing camera source is reused and not modified; the Browser Source gets safe
+  settings: local URL, no audio (`reroute_audio: false`), warm (`shutdown: false`,
+  `restart_when_active: false`), 60 fps.
+- **Temporary OBS actions always restored.** The extension changes no persistent OBS
+  state that would hide the camera; when OBS disconnects, the active action stops and
+  the overlay clears. Disabling the extension closes the OBS WebSocket, stops the
+  overlay server and clears timers/overlay state. No temporary OBS change is left
+  behind.
+- **Screenshot.** `GetSourceScreenshot` is called only for the chosen camera source, for
+  freeze actions and the clean plate. The result goes only to the local overlay or to
+  `<dataDir>/assets/clean-plate.jpg`.
+
+## Camera never hidden
+
+- The camera source stays at the bottom of the scene and is never disabled or removed.
+  Freeze and clean-plate actions draw an opaque overlay **above** the camera. A missing
+  clean plate gives a limited smoke/aura fallback that never covers the whole frame.
+- The overlay page has its own dead-man timer (`min(durationMs, 15000) + 150 ms`) and
+  clears immediately on `stop`, `panic`, WebSocket close/error or a frozen host. It
+  leaves no visible pixel behind.
+- The emergency stop (`panic`) wins always: it clears the overlay and pending cues.
+
+## Data and secrets
+
+- Per-sound choices and extension settings live in the local `extensions.json`, keyed
+  by extension id and sound id, separate from `library.json`. They never go into an
+  exported soundpack or profile. Secrets stay local.
+- Disabling or removing the extension keeps the user's stored choices until the user
+  deletes the extension data.
+- The local test harness and fallback `FileExtensionStorage` write the same layout under
+  a temp/dev data folder and never touch `library.json`.
+
+## Flash safety
+
+- Flashbang is opt-in and off by default, with a photosensitivity warning in the UI.
+- Hard limits, also enforced when loading hand-edited files or panel input: max 65%
+  white, max 2 pulses, at least 1200 ms cooldown, action duration capped at 15000 ms,
+  hide time 2–8 s.
+- SideTone owns the audio volume; the extension never plays or amplifies sound.
+
+## Release integrity
+
+- Before installing, the host checks the manifest (`sidetone-extension.json`), version
+  and sha256 of the exact zip bytes against the index entry.
+- `node scripts/verify-package.mjs release/sidetone-camera-fx-0.1.0.zip --index index.json --version 0.1.0`
+  verifies the zip, manifest, icon/entry/panel presence, version/tag/asset and hash.
+- The repo is private; the public index entry (`extensions/index.json` in
+  `Dolfijn004/Sidetone`) is only added after the repo and release are public.
