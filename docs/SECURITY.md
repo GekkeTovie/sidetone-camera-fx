@@ -16,14 +16,15 @@ Manifest permissions are objects with a one-line reason:
 ]
 ```
 
-- SideTone (branch `extensions-infrastructure`) shows both permissions in plain words
-  with their reasons. The branch has no grant/refusal flow or permission query for
-  extensions yet, so Camera FX cannot check a grant on that branch. Permissions are
-  declared in the manifest; the extension owns its OBS connection and overlay server.
+- SideTone (branch `extensions-infrastructure` @ `96edbae`) shows both permissions in
+  plain words with their reasons and passes `context.permissions.has(name)` to the
+  extension. Camera FX checks both names in `onEnable`; when one is missing it returns
+  `{ status: 'needs_setup' }` and opens no port and no OBS connection. The branch does
+  not enforce permissions yet for first-party extensions (informational until the
+  third-party sandbox exists).
 - In the older shell simulation (`activate(context)` + `shell-adapter.ts`), a missing
   or refused permission gives `needs_setup` / `PERMISSION_DENIED`: no port and no OBS
-  connection. See [FEEDBACK-FOR-DOLFIJN004.md](FEEDBACK-FOR-DOLFIJN004.md) for the
-  requested permission query / `needs_setup` flow.
+  connection.
 
 ## Network and access
 
@@ -39,8 +40,8 @@ Manifest permissions are objects with a one-line reason:
   `<dataDir>/assets`.
 - **No external sources.** Overlay, panel and companion UI load no external URLs,
   fonts, scripts, analytics or telemetry. The overlay has no audio and no network
-  traffic beyond the local host. The panel is a local HTML/CSS/JS page in an isolated
-  frame with no inline scripts and no remote resources.
+  traffic beyond the local host. The release zip ships no HTML panel; the old local
+  preview panel has no inline scripts and no remote resources.
 - **No telemetry.** The extension sends no data anywhere except the configured local
   OBS WebSocket.
 
@@ -50,12 +51,13 @@ Manifest permissions are objects with a one-line reason:
   password is used in the OBS SHA-256 challenge-response and never logged or written to
   settings files by the extension.
 - **Password storage.** The branch has no secret API yet. In contract mode the
-  password comes from the environment variable `SIDETONE_OBS_PASSWORD` at enable time
-  and is never written to settings, overlay, panel or logs. The older shell simulation
-  path reads `storage.getSecret('obsPassword')`. In standalone companion mode Electron
-  `safeStorage` (DPAPI on Windows) stores it in a separate encrypted file; if
-  unavailable it stays in memory for the session only (`session-only`). The UI never
-  reads the password back.
+  password comes from the file named by `obsPasswordFile` in the extension data folder
+  (`extension-data/sidetone-camera-fx/`), or from the environment variable
+  `SIDETONE_OBS_PASSWORD` when that setting is empty. It is read at enable and is never
+  written to settings, overlay or logs. The older shell simulation path reads
+  `storage.getSecret('obsPassword')`. In standalone companion mode Electron `safeStorage`
+  (DPAPI on Windows) stores it in a separate encrypted file; if unavailable it stays in
+  memory for the session only (`session-only`). The UI never reads the password back.
 - **Allowed OBS requests:** `GetVersion`, `GetVirtualCamStatus`, `StartVirtualCam`,
   `StopVirtualCam`, `GetSceneList`, `CreateScene`, `GetInputList`, `CreateInput`,
   `GetSceneItemList`, `GetSceneItemId`, `CreateSceneItem`, `SetSceneItemIndex`,
@@ -94,8 +96,9 @@ Manifest permissions are objects with a one-line reason:
   by extension id and sound id, separate from `library.json`. They never go into an
   exported soundpack or profile. Secrets stay local.
 - Disabling or removing the extension keeps the user's stored choices until the user
-  deletes the extension data. In contract mode the extension data folder is
-  `<extension directory>/data` (clean plate under `data/assets`).
+  deletes the extension data. In contract mode the extension data folder is the host
+  `dataDirectory` (`extension-data/sidetone-camera-fx/`; clean plate under
+  `assets/`, optional OBS password file in the root).
 - The local test harness and fallback `FileExtensionStorage` write the same layout under
   a temp/dev data folder and never touch `library.json`.
 
@@ -111,7 +114,7 @@ Manifest permissions are objects with a one-line reason:
 
 - Before installing, the host checks the manifest (`sidetone-extension.json`), version
   and sha256 of the exact zip bytes against the index entry.
-- `node scripts/verify-package.mjs release/sidetone-camera-fx-0.2.0.zip --index index.json --version 0.2.0`
+- `node scripts/verify-package.mjs release/sidetone-camera-fx-0.3.0.zip --index index.json --version 0.3.0`
   verifies the zip, strict branch manifest fields, icon/entry presence, version/tag/asset
   and hash.
 - The repo is private; the public index entry (`extensions/index.json` in

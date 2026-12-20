@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
+import * as net from 'node:net';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -55,9 +57,12 @@ test('settings carry the Test button action and the optional overlay port', asyn
   const defaults = normalizeExtensionSettings({});
   assert.equal(defaults.testAction, 'element-of-surprise');
   assert.equal(defaults.overlayPort, 0);
-  const custom = normalizeExtensionSettings({ testAction: 'za-warudo', overlayPort: 9123 });
+  assert.equal(defaults.obsPasswordFile, '');
+  const custom = normalizeExtensionSettings({ testAction: 'za-warudo', overlayPort: 9123, obsPasswordFile: 'sub/obs-pass.txt' });
   assert.equal(custom.testAction, 'za-warudo');
   assert.equal(custom.overlayPort, 9123);
+  assert.equal(custom.obsPasswordFile, 'obs-pass.txt');
+  assert.equal(normalizeExtensionSettings({ obsPasswordFile: '../secret.txt' }).obsPasswordFile, 'secret.txt');
   const clamped = normalizeExtensionSettings({ testAction: 'bogus', overlayPort: 99999 });
   assert.equal(clamped.testAction, 'element-of-surprise');
   assert.equal(clamped.overlayPort, 65535);
@@ -72,6 +77,94 @@ test('main entry exports the real SideTone host functions onEnable, onDisable an
   // Switching off without an enabled instance is a safe no-op.
   await mod.onDisable();
   assert.equal(await mod.onSignal({ type: 'sound.play', soundId: 'x' }, { choice: null }), false);
+});
+
+function makeExtensionDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camera-fx-contract-'));
+  fs.mkdirSync(path.join(dir, 'overlay'), { recursive: true });
+  for (const name of ['overlay.html', 'overlay.js', 'overlay.css', 'engine.js']) {
+    fs.copyFileSync(path.join(ROOT, 'src', 'overlay', name), path.join(dir, 'overlay', name));
+  }
+  return dir;
+}
+
+function contractContext(dir, overrides = {}) {
+  const logs = [];
+  const permissions = overrides.permissions ?? ['obs', 'local-overlay'];
+  return {
+    logs,
+    context: {
+      id: 'sidetone-camera-fx',
+      version: '0.3.0',
+      directory: dir,
+      dataDirectory: path.join(dir, 'extension-data'),
+      settings: overrides.settings ?? {},
+      permissions: {
+        list: Object.freeze([...permissions]),
+        has: (name) => permissions.includes(name),
+      },
+      log: (message) => logs.push(String(message)),
+    },
+  };
+}
+
+test('contract host onEnable uses dataDirectory, permissions and log and returns needs_setup when a permission is missing', async () => {
+  const mod = await import(pathToFileURL(path.join(ROOT, 'dist', 'extension', 'entry.js')).href);
+  const dir = makeExtensionDir();
+  try {
+    const missing = contractContext(dir, { permissions: ['obs'] });
+    const result = await mod.onEnable(missing.context);
+    assert.deepEqual(result, { status: 'needs_setup' });
+    assert.equal(await mod.onSignal({ type: 'sound.play', soundId: 'x' }, { choice: { action: 'flashbang' }, test: false }), false);
+
+    const dead = await new Promise((resolve) => {
+      const server = net.createServer();
+      server.listen(0, '127.0.0.1', () => {
+        const port = server.address().port;
+        server.close(() => resolve(port));
+      });
+    });
+    const noObs = contractContext(dir, { settings: { obsUrl: `ws://127.0.0.1:${dead}` } });
+    await assert.rejects(
+      () => mod.onEnable(noObs.context),
+      (error) => {
+        assert.equal(error.code, 'OBS_NOT_CONNECTED');
+        assert.equal(error.recoverable, true);
+        assert.ok(!error.message.startsWith('OBS_NOT_CONNECTED'));
+        return true;
+      },
+    );
+    assert.ok(noObs.logs.some((line) => /OBS_NOT_CONNECTED|error/i.test(line)), 'enable failure is logged through context.log');
+    await mod.onDisable();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('contract host onEnable validates folder, assets, clean plate and OBS password file with known codes', async () => {
+  const mod = await import(pathToFileURL(path.join(ROOT, 'dist', 'extension', 'entry.js')).href);
+  const dir = makeExtensionDir();
+  try {
+    await assert.rejects(
+      () => mod.onEnable({ ...contractContext(dir).context, directory: '' }),
+      (error) => error.code === 'INVALID_CONFIG',
+    );
+    await assert.rejects(
+      () => mod.onEnable({ ...contractContext(dir).context, directory: path.join(dir, 'nope') }),
+      (error) => error.code === 'ASSET_MISSING',
+    );
+    await assert.rejects(
+      () => mod.onEnable(contractContext(dir, { settings: { cleanPlateFile: 'missing-plate.jpg' } }).context),
+      (error) => error.code === 'ASSET_MISSING',
+    );
+    await assert.rejects(
+      () => mod.onEnable(contractContext(dir, { settings: { obsPasswordFile: 'missing-password.txt' } }).context),
+      (error) => error.code === 'INVALID_CONFIG',
+    );
+    await mod.onDisable();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('release manifest matches the branch contract: no unknown fields and soundSettings schema', () => {

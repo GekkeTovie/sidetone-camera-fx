@@ -10,7 +10,7 @@
  *   "extensions": {
  *     "sidetone-camera-fx": {
  *       "enabled": true,
- *       "installedVersion": "0.2.0",
+ *       "installedVersion": "0.3.0",
  *       "permissions": { "obs": true, "local-overlay": true },
  *       "settings": { ...ExtensionSettings },
  *       "perSound": { "<soundId>": { "actionId": "...", "options": { ... } } },

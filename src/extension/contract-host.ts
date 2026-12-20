@@ -1,16 +1,18 @@
 /**
  * Adapter for the real Sidetone extension host API on the
- * `extensions-infrastructure` branch:
+ * `extensions-infrastructure` branch (commit 96edbae):
  *
- *   export async function onEnable(context)   // context = { id, version, directory, settings }
+ *   export async function onEnable(context)
+ *     // context = { id, version, directory, dataDirectory, settings, permissions, log }
+ *     // may return { status: 'needs_setup' }
  *   export async function onDisable()
- *   export function onSignal(signal, { choice })
+ *   export function onSignal(signal, { choice, test, dataDirectory, permissions, log })
  *
- * The host gives the extension settings and one per-sound choice per signal.
- * It has no storage, secret, permission, status or log callbacks yet. This file
- * wraps the shared CameraFxExtensionRuntime with an in-memory shell adapter and
- * maps failures to the agreed error codes in the thrown Error message. The host
- * turns a throw into its own LOAD_FAILED error; see docs/FEEDBACK-FOR-DOLFIJN004.md.
+ * A throw of an Error with a known `code` (and optional boolean `recoverable`)
+ * keeps that code in the host. The host owns `off | ready | needs_setup | error`.
+ * This file wraps the shared CameraFxExtensionRuntime with an in-memory shell
+ * adapter; settings, per-sound choices, the data folder, permissions and the
+ * log channel all come from the host context.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -19,7 +21,6 @@ import type {
   ExtensionLogEntry,
   ExtensionPermission,
   ExtensionStatusReport,
-  PerSoundChoice,
   PlayResult,
   SidetoneShellContext,
   SoundPlayEvent,
@@ -33,15 +34,27 @@ import {
   normalizeExtensionSettings,
 } from './settings.js';
 
+export type SidetonePermissionContext = {
+  list?: readonly string[];
+  has?: (name: string) => boolean;
+};
+
 export type SidetoneEnableContext = {
   id?: string;
   version?: string;
   directory?: string;
+  dataDirectory?: string;
   settings?: Record<string, unknown>;
+  permissions?: SidetonePermissionContext;
+  log?: (message: unknown) => void;
 };
 
 export type SidetoneSignalContext = {
   choice?: Record<string, unknown> | null;
+  test?: boolean;
+  dataDirectory?: string;
+  permissions?: SidetonePermissionContext;
+  log?: (message: unknown) => void;
 };
 
 export type SidetoneContractErrorCode =
@@ -59,15 +72,17 @@ const KNOWN_CODES: SidetoneContractErrorCode[] = [
   'ASSET_MISSING',
 ];
 
-/** Error with one of the agreed extension error codes. The code is also in the message. */
+/** Error with one of the agreed extension error codes. The host reads `code` and `recoverable`. */
 export class CameraFxContractError extends Error {
   readonly code: SidetoneContractErrorCode;
+  readonly recoverable: boolean;
 
-  constructor(code: SidetoneContractErrorCode, message: string) {
+  constructor(code: SidetoneContractErrorCode, message: string, recoverable = true) {
     const clean = String(message || code).replace(/\s+/g, ' ').trim();
-    super(clean.startsWith(code) ? clean : `${code}: ${clean}`);
+    super(clean || code);
     this.name = 'CameraFxContractError';
     this.code = code;
+    this.recoverable = recoverable;
   }
 }
 
@@ -88,36 +103,67 @@ function playFailureCode(runtime: CameraFxExtensionRuntime, result: PlayResult):
   return 'INVALID_CONFIG';
 }
 
+type LogSink = (message: unknown) => void;
+
 type Controller = {
   runtime: CameraFxExtensionRuntime;
   settings: ReturnType<typeof normalizeExtensionSettings>;
   dataDir: string;
+  log: LogSink;
 };
 
 let active: Controller | null = null;
 
+const NO_LOG: LogSink = () => {};
+
+function permissionReader(
+  context: SidetonePermissionContext | undefined,
+): (name: ExtensionPermission) => boolean {
+  const has = context && typeof context.has === 'function' ? context.has.bind(context) : null;
+  if (has) {
+    return (name) => {
+      try {
+        return has(name) === true;
+      } catch {
+        return false;
+      }
+    };
+  }
+  // Older local hosts pass no permission context; the manifest declares both.
+  return () => true;
+}
+
+function logLine(entry: ExtensionLogEntry): string {
+  const parts: string[] = [];
+  if (entry.source) parts.push(entry.source);
+  if (entry.soundId) parts.push(entry.soundId);
+  if (entry.actionId) parts.push(entry.actionId);
+  parts.push(entry.result);
+  if (typeof entry.latencyMs === 'number') parts.push(`${entry.latencyMs} ms`);
+  return `${parts.join(' ')}: ${entry.message}`;
+}
+
 function createShell(
   directory: string,
+  dataDir: string,
   settings: ReturnType<typeof normalizeExtensionSettings>,
-  initialPerSound: Record<string, PerSoundChoice>,
   password: string,
+  isAllowed: (name: ExtensionPermission) => boolean,
+  getLog: () => LogSink,
 ): ShellAdapter {
-  const dataDir = path.join(directory, 'data');
-  const perSound: Record<string, PerSoundChoice> = { ...initialPerSound };
   const storage: SidetoneShellContext['storage'] = {
     dataDir,
     async getSettings() {
       return { ...settings };
     },
     async setSettings() {
-      /* the host owns saved settings; the running instance keeps its copy */
+      /* the host owns saved settings and reloads the extension on save */
     },
     async getPerSound() {
-      return { ...perSound };
+      return {};
     },
-    async setPerSound(soundId, choice) {
-      if (choice) perSound[soundId] = choice;
-      else delete perSound[soundId];
+    async setPerSound() {
+      /* per-sound choices are passed with each signal and owned by the host */
     },
     async getSecret(key) {
       return key === 'obsPassword' && password ? password : null;
@@ -133,14 +179,17 @@ function createShell(
       return () => {};
     },
     async permissions(): Promise<Record<ExtensionPermission, boolean>> {
-      // SideTone shows the manifest permissions; the branch has no grant query yet.
-      return { obs: true, 'local-overlay': true };
+      return { obs: isAllowed('obs'), 'local-overlay': isAllowed('local-overlay') };
     },
     reportStatus() {
-      /* the branch has no extension status channel; the runtime keeps its own status */
+      /* the host owns the status; the runtime only reports onEnable / onSignal */
     },
-    log(_entry: ExtensionLogEntry) {
-      /* the branch has no extension log channel; keep logs silent */
+    log(entry: ExtensionLogEntry) {
+      try {
+        getLog()(logLine(entry));
+      } catch {
+        /* a log sink must never break the engine */
+      }
     },
     onDisable() {
       return () => {};
@@ -148,7 +197,33 @@ function createShell(
   };
 }
 
-export async function onEnable(context: SidetoneEnableContext = {}): Promise<void> {
+function readObsPassword(
+  settings: ReturnType<typeof normalizeExtensionSettings>,
+  dataDir: string,
+): string {
+  if (!settings.obsPasswordFile) return process.env.SIDETONE_OBS_PASSWORD ?? '';
+  const file = path.join(dataDir, path.basename(settings.obsPasswordFile));
+  if (!fs.existsSync(file)) {
+    throw new CameraFxContractError(
+      'INVALID_CONFIG',
+      `The OBS password file "${settings.obsPasswordFile}" is missing in the Camera FX data folder.`,
+    );
+  }
+  try {
+    return fs.readFileSync(file, 'utf8').replace(/\r?\n$/, '');
+  } catch (error) {
+    throw new CameraFxContractError(
+      'INVALID_CONFIG',
+      `The OBS password file "${settings.obsPasswordFile}" could not be read: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  }
+}
+
+export async function onEnable(
+  context: SidetoneEnableContext = {},
+): Promise<{ status: 'needs_setup' } | void> {
   if (active) await onDisable();
   const directory = typeof context?.directory === 'string' ? context.directory : '';
   if (!directory) throw new CameraFxContractError('INVALID_CONFIG', 'The extension folder is missing.');
@@ -157,18 +232,28 @@ export async function onEnable(context: SidetoneEnableContext = {}): Promise<voi
   }
 
   const settings = normalizeExtensionSettings(context.settings ?? {});
-  const dataDir = path.join(directory, 'data');
+  const dataDir =
+    typeof context.dataDirectory === 'string' && context.dataDirectory.trim()
+      ? context.dataDirectory
+      : path.join(directory, 'data');
   if (settings.cleanPlateFile) {
     const plate = path.join(dataDir, 'assets', path.basename(settings.cleanPlateFile));
     if (!fs.existsSync(plate)) {
       throw new CameraFxContractError('ASSET_MISSING', `The clean plate file "${settings.cleanPlateFile}" is missing.`);
     }
   }
-
-  const password = process.env.SIDETONE_OBS_PASSWORD ?? '';
-  const shell = createShell(directory, settings, {}, password);
+  const password = readObsPassword(settings, dataDir);
+  const isAllowed = permissionReader(context.permissions);
+  const sink: LogSink = typeof context.log === 'function' ? context.log : NO_LOG;
+  const controller: Controller = {
+    runtime: null as unknown as CameraFxExtensionRuntime,
+    settings,
+    dataDir,
+    log: sink,
+  };
+  const shell = createShell(directory, dataDir, settings, password, isAllowed, () => controller.log);
   const runtime = new CameraFxExtensionRuntime(shell, { overlayDir: path.join(directory, 'overlay') });
-  const controller: Controller = { runtime, settings, dataDir };
+  controller.runtime = runtime;
   active = controller;
 
   await runtime.activate();
@@ -176,8 +261,14 @@ export async function onEnable(context: SidetoneEnableContext = {}): Promise<voi
   if (status.state === 'error' || status.state === 'needs_setup') {
     await runtime.deactivate();
     if (active === controller) active = null;
+    if (status.state === 'needs_setup') {
+      // Missing permission: the host keeps the extension on as Needs setup.
+      return { status: 'needs_setup' };
+    }
     const code = knownCode(status.code) ?? 'INVALID_CONFIG';
-    throw new CameraFxContractError(code, status.message || 'Camera FX could not start.');
+    const message = status.message || 'Camera FX could not start.';
+    controller.log(`startup failed (${code}): ${message}`);
+    throw new CameraFxContractError(code, message);
   }
 }
 
@@ -201,13 +292,18 @@ export async function onSignal(
   if (!soundId) return false;
   const controller = active;
   if (!controller || !controller.runtime.isActive) return false;
+  if (isRecord(context) && typeof context.log === 'function') controller.log = context.log;
 
   const rawChoice = context && isRecord(context) ? context.choice ?? null : null;
+  const isTest =
+    context && isRecord(context) && typeof context.test === 'boolean'
+      ? context.test
+      : soundId === 'test' && rawChoice === null;
 
-  // The Test button sends soundId "test" with choice null. A normal sound with
-  // no choice does nothing and does not touch OBS or the overlay.
+  // The Test button sends soundId "test" with choice null and test: true.
+  // A normal sound with no choice does nothing and does not touch OBS or the overlay.
   if (rawChoice === null) {
-    if (soundId !== 'test') return false;
+    if (!isTest) return false;
     const result = await controller.runtime.testTrigger({ actionId: controller.settings.testAction });
     if (!result.accepted) {
       const code = playFailureCode(controller.runtime, result);
@@ -218,12 +314,6 @@ export async function onSignal(
 
   const choice = normalizeContractChoice(rawChoice);
   if (!choice) return false;
-
-  await controller.runtime.handlePanelMessage({
-    type: 'sidetone:setPerSound',
-    soundId,
-    choice,
-  });
 
   const event: SoundPlayEvent = {
     type: 'sound.play',
@@ -237,7 +327,12 @@ export async function onSignal(
         : 'ui',
     timestamp: typeof signal.timestamp === 'number' && Number.isFinite(signal.timestamp) ? signal.timestamp : Date.now(),
   };
-  const result = await controller.runtime.handleSoundPlay(event);
+  await controller.runtime.handlePanelMessage({
+    type: 'sidetone:setPerSound',
+    soundId,
+    choice,
+  });
+  const result = await controller.runtime.handleSoundPlay(event, { test: isTest });
   if (!result.accepted && result.reason === 'unavailable') {
     const code = playFailureCode(controller.runtime, result);
     throw new CameraFxContractError(code, result.message || 'OBS is not connected.');

@@ -7,9 +7,11 @@
  * It uses a fresh test profile folder, the branch's local test mode fetch
  * (`createLocalExtensionFetch`), mock OBS and a fake overlay WebSocket client
  * (the OBS Browser Source page). It proves install, invalid manifest, enable,
- * Test button (test signal, choice null), sound.play with a choice, a sound
- * without a choice, toggle off/on, unreachable OBS, overlay port in use and
- * missing clean-plate asset.
+ * Test button (test signal, test: true, choice null), sound.play with a choice,
+ * a sound without a choice, toggle off/on, known error codes (OBS_NOT_CONNECTED,
+ * OBS_AUTH_FAILED, OVERLAY_PORT_IN_USE, INVALID_CONFIG, ASSET_MISSING),
+ * needs_setup, the OBS password file in the extension data folder, the log
+ * channel and the data folder created by the host.
  *
  * Run:
  *   SIDETONE_BRANCH_DIR=<path to Sidetone extensions-infrastructure checkout> \
@@ -123,6 +125,33 @@ async function bundleBranch() {
     logLevel: 'warning',
   });
   return import(pathToFileURL(outfile).href);
+}
+
+function makeNeedsSetupZip(fixturesDir) {
+  const id = 'sidetone-camera-fx-needs-setup';
+  const manifest = {
+    ...structuredClone(CAMERA_MANIFEST),
+    id,
+    permissions: [CAMERA_MANIFEST.permissions.find((perm) => perm.name === 'obs')],
+  };
+  const zip = new AdmZip(RELEASE_ZIP);
+  zip.updateFile('sidetone-extension.json', Buffer.from(JSON.stringify(manifest, null, 2)));
+  const zipName = `${id}-${manifest.version}.zip`;
+  const buffer = zip.toBuffer();
+  fs.writeFileSync(path.join(fixturesDir, zipName), buffer);
+  return {
+    id,
+    zipName,
+    entry: {
+      id,
+      name: 'Camera FX Needs Setup',
+      description: 'Fixture with only the obs permission, to prove needs_setup.',
+      repo: 'GekkeTovie/sidetone-camera-fx',
+      releaseTag: `v${manifest.version}`,
+      asset: zipName,
+      sha256: sha256(buffer),
+    },
+  };
 }
 
 function makeInvalidManifestZip(fixturesDir) {
@@ -246,7 +275,8 @@ async function main() {
     sha256: sha256(zipBytes),
   };
   const invalid = makeInvalidManifestZip(fixturesDir);
-  const testIndex = { schemaVersion: 1, extensions: [cameraEntry, invalid.entry] };
+  const needsSetupFixture = makeNeedsSetupZip(fixturesDir);
+  const testIndex = { schemaVersion: 1, extensions: [cameraEntry, invalid.entry, needsSetupFixture.entry] };
   fs.writeFileSync(path.join(fixturesDir, 'test-index.json'), `${JSON.stringify(testIndex, null, 2)}\n`);
 
   const testMode = branch.isExtensionTestMode([], { SIDETONE_EXTENSIONS_TEST: '1' }, false);
@@ -306,7 +336,9 @@ async function main() {
     enableNoObs.ok === false &&
       enableNoObs.extension?.enabled === false &&
       enableNoObs.extension?.status === 'error' &&
-      /OBS_NOT_CONNECTED/.test(enableNoObs.error?.message ?? ''),
+      enableNoObs.error?.code === 'OBS_NOT_CONNECTED' &&
+      enableNoObs.error?.recoverable === true &&
+      /OBS is not connected/.test(enableNoObs.error?.message ?? ''),
     enableNoObs.ok ? 'unexpectedly enabled' : `${enableNoObs.error?.code}: ${enableNoObs.error?.message}`,
   );
   check(
@@ -317,13 +349,19 @@ async function main() {
     })(),
   );
 
-  // 4. Start mock OBS, save real settings and enable.
-  const obs = await startMockObs({ scenes: ['Main'] });
+  // 4. Start mock OBS with a password, write the password file in the host's
+  // extension data folder, save settings and enable.
+  const obs = await startMockObs({ scenes: ['Main'], password: 'file-password' });
   const obsUrl = `ws://127.0.0.1:${obs.port}`;
+  const dataDir = path.join(profileDir, 'extension-data', CAMERA_MANIFEST.id);
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(path.join(dataDir, 'obs-password.txt'), 'file-password\n');
+  fs.writeFileSync(path.join(dataDir, 'wrong-password.txt'), 'not-the-password\n');
   const settingsForObs = {
     obsUrl,
     overlayWidth: 640,
     overlayHeight: 360,
+    obsPasswordFile: 'obs-password.txt',
     testAction: 'za-warudo',
   };
   const saveObs = await manager.saveSettings(CAMERA_MANIFEST.id, settingsForObs);
@@ -333,6 +371,11 @@ async function main() {
     'Camera FX enables and becomes Ready with mock OBS',
     enable.ok === true && enable.extension?.enabled === true && enable.extension?.status === 'ready',
     enable.ok ? 'status ready' : JSON.stringify(enable.error),
+  );
+  check(
+    'OBS password came from the file in the host extension data folder and the host data folder exists',
+    enable.ok === true && fs.existsSync(dataDir) && fs.statSync(dataDir).isDirectory(),
+    dataDir,
   );
   const obsState = obs.getState();
   const browserInput = obsState.inputs.find((input) => input.inputKind === 'browser_source');
@@ -376,6 +419,12 @@ async function main() {
     'Test button keeps Camera FX ready and clears the previous last error',
     testResult.ok === true && testResult.extension?.status === 'ready' && testResult.extension?.error === undefined,
   );
+  check(
+    'extension log lines arrive on the host log channel with the extension prefix',
+    logs.some((line) => line.includes(`[extensions:${CAMERA_MANIFEST.id}]`)),
+    `${logs.filter((line) => line.includes('[extensions:')).length} lines`,
+  );
+  check('no log line contains the OBS password', !logs.some((line) => line.includes('file-password')));
 
   // 6. Per-sound choice from the soundSettings schema.
   const mappedSoundId = 'sound-mapped';
@@ -477,7 +526,7 @@ async function main() {
     'busy overlay port fails with OVERLAY_PORT_IN_USE and turns the toggle off',
     saveBusy.ok === false &&
       saveBusy.extension?.enabled === false &&
-      /OVERLAY_PORT_IN_USE/.test(saveBusy.error?.message ?? ''),
+      saveBusy.error?.code === 'OVERLAY_PORT_IN_USE',
     saveBusy.ok ? 'unexpectedly saved' : `${saveBusy.error?.code}: ${saveBusy.error?.message}`,
   );
   await blocker.close();
@@ -493,8 +542,41 @@ async function main() {
     'missing clean plate fails enable with ASSET_MISSING',
     saveAsset.ok === true &&
       enableAsset.ok === false &&
-      /ASSET_MISSING/.test(enableAsset.error?.message ?? ''),
+      enableAsset.error?.code === 'ASSET_MISSING',
     enableAsset.ok ? 'unexpectedly enabled' : `${enableAsset.error?.code}: ${enableAsset.error?.message}`,
+  );
+
+  // 11b. OBS password file: wrong password gives OBS_AUTH_FAILED, missing file gives INVALID_CONFIG.
+  const saveWrongPassword = await manager.saveSettings(CAMERA_MANIFEST.id, {
+    ...settingsForObs,
+    overlayPort: 0,
+    cleanPlateFile: '',
+    obsPasswordFile: 'wrong-password.txt',
+  });
+  const enableWrongPassword = await manager.enable(CAMERA_MANIFEST.id);
+  check(
+    'wrong OBS password fails enable with OBS_AUTH_FAILED and turns the toggle off',
+    saveWrongPassword.ok === true &&
+      enableWrongPassword.ok === false &&
+      enableWrongPassword.extension?.enabled === false &&
+      enableWrongPassword.error?.code === 'OBS_AUTH_FAILED',
+    enableWrongPassword.ok
+      ? 'unexpectedly enabled'
+      : `${enableWrongPassword.error?.code}: ${enableWrongPassword.error?.message}`,
+  );
+  const saveMissingPassword = await manager.saveSettings(CAMERA_MANIFEST.id, {
+    ...settingsForObs,
+    overlayPort: 0,
+    cleanPlateFile: '',
+    obsPasswordFile: 'missing-password.txt',
+  });
+  const enableMissingPassword = await manager.enable(CAMERA_MANIFEST.id);
+  check(
+    'missing OBS password file fails enable with INVALID_CONFIG',
+    saveMissingPassword.ok === true &&
+      enableMissingPassword.ok === false &&
+      enableMissingPassword.error?.code === 'INVALID_CONFIG',
+    enableMissingPassword.ok ? 'unexpectedly enabled' : `${enableMissingPassword.error?.code}: ${enableMissingPassword.error?.message}`,
   );
 
   // 12. Invalid settings are refused before anything changes.
@@ -525,7 +607,7 @@ async function main() {
   check(
     'Test with OBS gone reports OBS_NOT_CONNECTED and keeps the extension on',
     testNoObs.ok === false &&
-      /OBS_NOT_CONNECTED/.test(testNoObs.error?.message ?? '') &&
+      testNoObs.error?.code === 'OBS_NOT_CONNECTED' &&
       testNoObs.extension?.enabled === true &&
       testNoObs.extension?.status === 'ready',
     testNoObs.ok ? 'unexpectedly passed' : `${testNoObs.error?.code}: ${testNoObs.error?.message}`,
@@ -533,6 +615,26 @@ async function main() {
   overlay3.close();
   const finalOff = await manager.disable(CAMERA_MANIFEST.id);
   check('final toggle off reports off', finalOff.ok === true && finalOff.extension?.status === 'off');
+
+  // 13b. needs_setup: an extension without the local-overlay permission returns { status: 'needs_setup' }.
+  const needsSetupInstall = await manager.install(needsSetupFixture.id);
+  const needsSetupEnable = await manager.enable(needsSetupFixture.id);
+  check(
+    'onEnable returning needs_setup keeps the extension on and shows Needs setup',
+    needsSetupInstall.ok === true &&
+      needsSetupEnable.ok === true &&
+      needsSetupEnable.extension?.enabled === true &&
+      needsSetupEnable.extension?.status === 'needs_setup',
+    needsSetupEnable.ok ? `status ${needsSetupEnable.extension?.status}` : JSON.stringify(needsSetupEnable.error),
+  );
+  const needsSetupTest = await manager.testSignal(needsSetupFixture.id);
+  check(
+    'an extension in needs_setup gets no Test signal',
+    needsSetupTest.ok === false && needsSetupTest.error?.code === 'LOAD_FAILED',
+    needsSetupTest.ok ? 'unexpectedly passed' : needsSetupTest.error?.code,
+  );
+  const needsSetupOff = await manager.disable(needsSetupFixture.id);
+  check('needs_setup extension toggles off', needsSetupOff.ok === true && needsSetupOff.extension?.status === 'off');
 
   // 14. Safety scan: no forbidden OBS requests in the whole run.
   const forbidden = obs.requests.filter((request) => FORBIDDEN_OBS_REQUESTS.has(request.requestType));

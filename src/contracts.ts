@@ -391,6 +391,8 @@ export type ExtensionSettings = {
   maxDurationMs: number;
   overlayOffsetMs: number;
   cleanPlateFile: string;
+  /** File name in the extension data folder that holds the OBS password. Empty uses SIDETONE_OBS_PASSWORD. */
+  obsPasswordFile: string;
   autoStartVirtualCam: boolean;
   bossName: string;
 };
@@ -487,7 +489,7 @@ export type ExtensionManifest = {
   triggers: string[];
   sounds: 'any' | string[];
   settings: Record<string, unknown>;
-  panel?: string;
+  soundSettings?: Record<string, unknown>;
 };
 
 /** index.json (#22). */

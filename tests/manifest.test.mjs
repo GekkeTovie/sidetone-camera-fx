@@ -143,7 +143,7 @@ test('settings schema describes every action and all flat settings fields', asyn
   for (const key of ['durationMs', 'flashOpacity', 'flashPulses', 'hideSeconds', 'bossName', 'censoredBox.x', 'censoredBox.y', 'censoredBox.w', 'censoredBox.h']) {
     assert.ok(soundSchema.properties[key], `soundSettings has ${key}`);
   }
-  const expectedSettings = ['obsUrl', 'obsScene', 'cameraSource', 'overlayInputName', 'overlayWidth', 'overlayHeight', 'overlayPort', 'flashbangEnabled', 'flashMaxOpacity', 'flashPulses', 'flashCooldownMs', 'maxDurationMs', 'overlayOffsetMs', 'cleanPlateFile', 'autoStartVirtualCam', 'bossName', 'testAction'];
+  const expectedSettings = ['obsUrl', 'obsScene', 'cameraSource', 'overlayInputName', 'overlayWidth', 'overlayHeight', 'overlayPort', 'flashbangEnabled', 'flashMaxOpacity', 'flashPulses', 'flashCooldownMs', 'maxDurationMs', 'overlayOffsetMs', 'cleanPlateFile', 'obsPasswordFile', 'autoStartVirtualCam', 'bossName', 'testAction'];
   assert.deepEqual(Object.keys(schema.properties).sort(), [...expectedSettings].sort());
   const flash = schema.properties.flashMaxOpacity;
   assert.equal(flash.maximum, 0.65);

@@ -8,7 +8,10 @@
  * Package layout at the zip root:
  *   sidetone-extension.json, main.mjs, icon.png,
  *   overlay/{overlay.html,overlay.js,overlay.css,engine.js},
- *   panel/{panel.html,panel.js,panel.css}, README.md, LICENSE, package.json
+ *   README.md, LICENSE, package.json
+ *
+ * The old HTML panel (src/panel/) is not shipped: the branch host renders only
+ * the settings and per-sound forms from the manifest schemas.
  */
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
@@ -85,10 +88,6 @@ async function main() {
     fail(`package.json version ${pkg.version} does not match manifest version ${manifest.version}`);
   }
 
-  if (!fs.existsSync(path.join(ROOT, 'src', 'panel', 'panel.html'))) {
-    fail('src/panel/panel.html is missing; the panel UI must exist before packaging');
-  }
-
   const staging = path.join(RELEASE_DIR, `staging-${manifest.version}`);
   fs.rmSync(staging, { recursive: true, force: true });
   fs.mkdirSync(staging, { recursive: true });
@@ -100,9 +99,6 @@ async function main() {
   copyInto(staging, 'LICENSE');
   for (const name of ['overlay.html', 'overlay.js', 'overlay.css', 'engine.js']) {
     copyInto(staging, `src/overlay/${name}`, `overlay/${name}`);
-  }
-  for (const name of ['panel.html', 'panel.js', 'panel.css']) {
-    copyInto(staging, `src/panel/${name}`, `panel/${name}`);
   }
   const runtimePkg = {
     name: manifest.id,

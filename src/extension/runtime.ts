@@ -330,7 +330,10 @@ export class CameraFxExtensionRuntime {
   // --------------------------------------------------------------- sound events
 
   /** Handles one core `sound.play` event. Unmapped sounds do nothing. */
-  async handleSoundPlay(event: SoundPlayEvent, internal: { test?: boolean } = {}): Promise<PlayResult> {
+  async handleSoundPlay(
+    event: SoundPlayEvent,
+    internal: { test?: boolean; choice?: PerSoundChoice } = {},
+  ): Promise<PlayResult> {
     if (!this.active || !this.engine) {
       return { accepted: false, reason: 'unavailable', message: 'Camera FX is off.' };
     }
@@ -348,7 +351,7 @@ export class CameraFxExtensionRuntime {
     const rawTimestamp = typeof event.timestamp === 'number' && Number.isFinite(event.timestamp) ? event.timestamp : null;
     const triggerAt = rawTimestamp !== null && rawTimestamp <= receivedAt + 1000 ? rawTimestamp : receivedAt;
     const source = event.source ?? 'ui';
-    const choice = this.perSound[soundId];
+    const choice = internal.choice ?? this.perSound[soundId];
     if (!choice) {
       const entry = this.pushLog({
         at: receivedAt,

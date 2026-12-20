@@ -1,7 +1,7 @@
 {
   "id": "sidetone-camera-fx",
   "name": "Camera FX",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "OBS camera effects triggered by sounds",
   "icon": "icon.png",
   "entry": "main.mjs",
@@ -133,6 +133,13 @@
         "type": "string",
         "title": "Clean plate file",
         "description": "File name of the captured empty room in the extension data folder (assets). Empty means no clean plate yet.",
+        "default": "",
+        "maxLength": 120
+      },
+      "obsPasswordFile": {
+        "type": "string",
+        "title": "OBS password file",
+        "description": "File name in the Camera FX data folder that holds the OBS WebSocket password. Empty uses the SIDETONE_OBS_PASSWORD environment variable. Saving settings reloads the extension with the new password.",
         "default": "",
         "maxLength": 120
       },

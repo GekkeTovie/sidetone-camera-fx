@@ -1,83 +1,68 @@
-# Feedback for Dolfijn004: Camera FX on `extensions-infrastructure` (7b4171e)
+# Feedback for Dolfijn004: Camera FX on `extensions-infrastructure` (96edbae)
 
-Ready to post as a comment or issue. Tested against `Dolfijn004/Sidetone` branch
-`extensions-infrastructure`, commit `7b4171e`. Camera FX 0.2.0 loads, enables, receives
-`onSignal` and runs actions through the branch host with a test profile, mock OBS and a
-fake overlay page (`38 passed, 0 failed`, `dev/branch-host-test-output.txt`).
+Status after commit `96edbae` (20 December 2026). Tested against `Dolfijn004/Sidetone`
+branch `extensions-infrastructure`, commit `96edbae`. Camera FX 0.3.0 loads, enables,
+receives `onSignal` and runs actions through the branch host with its own test profile,
+mock OBS (with password) and a fake overlay page (`46 passed, 0 failed`,
+`dev/branch-host-test-output.txt`).
 
-## What works already
+## Resolved by 96edbae (thanks)
 
-- Strict manifest `sidetone-extension.json` with `id`, `name`, `version`, `description`,
-  `icon`, `entry`, `permissions`, `triggers`, `sounds`, `settings` and `soundSettings`.
-- `onEnable(context)`, `onDisable()` and `onSignal(signal, { choice })` (sync or async,
-  `choice` is a fresh copy or `null`).
-- Local test mode (`createLocalExtensionFetch`), install from the test index with hash /
-  manifest / zip checks, `extensions.json`, `choicesByExtensionId`, settings form
-  validation, `soundSettings` form, toggle off/on and the Test button (`soundId: "test"`,
-  `choice: null`, source `ui`).
-- An invalid manifest (for example an unknown `panel` field) is refused with
-  `INVALID_PACKAGE` before anything is installed.
+- **Error codes:** a thrown Error with `code` and `recoverable` keeps the agreed code
+  (`OBS_NOT_CONNECTED`, `OBS_AUTH_FAILED`, `OVERLAY_PORT_IN_USE`, `INVALID_CONFIG`,
+  `ASSET_MISSING`). Verified for all five codes through `createExtensionsManager`.
+- **`needs_setup`:** `onEnable` may return `{ status: 'needs_setup' }`; the extension
+  stays on, gets no signals and shows no Test button. Camera FX uses it when a declared
+  permission is missing. Verified with an obs-only manifest fixture.
+- **Permissions in `context`:** `permissions.list` and `permissions.has(name)` work in
+  `onEnable` and `onSignal`.
+- **Data folder:** `dataDirectory` is created before `onEnable`, separate from the
+  install folder and kept across reinstall/remove. Camera FX stores assets and the
+  optional password file there.
+- **Log channel:** `log(message)` writes `[extensions:sidetone-camera-fx] ...` lines.
+  Verified that action logs arrive and contain no password.
+- **Test flag:** `onSignal` gets `test: true` only for the Test button. Camera FX no
+  longer has to detect the test signal by `soundId: "test"`.
+- **Settings reload:** saving settings stops and re-enables the extension; the new OBS
+  settings (including `obsPasswordFile`) apply at once. Verified with wrong and correct
+  password files.
+- **Flat schema keys:** dots are flat keys and defaults are documented in
+  `EXTENSIONS.md`; the Camera FX form works as expected.
 
-## Gaps and requests
+## Still open or optional
 
-1. **No way to report status or an agreed error code from the extension.**
-   `onEnable` and `onSignal` can only throw; every throw becomes
-   `code: "LOAD_FAILED"` with the thrown message. Camera FX can show the agreed code only
-   inside the message (`OBS_NOT_CONNECTED: ...`, `OBS_AUTH_FAILED: ...`,
-   `OVERLAY_PORT_IN_USE: ...`, `INVALID_CONFIG: ...`, `ASSET_MISSING: ...`).
-   Request: let a thrown error carry `code` (read `error.code` if it is one of the agreed
-   codes) and/or add `context.reportStatus(status)` / `context.reportError(error)` to
-   `onEnable`. `needs_setup` is documented but no flow sets it yet.
+1. **No HTML panel slot yet.** The branch renders only the `settings` and
+   `soundSettings` forms and rejects a manifest `panel` field. Camera FX 0.3.0 ships no
+   panel and fits its options in the forms. A richer panel (clean-plate capture button,
+   live status, latency log, per-sound bulk edit) needs a sandboxed frame, a manifest
+   field and a message relay. Request: only add that field when the sandbox exists.
 
-2. **No secret API.** The manifest exposes `obs` permission and OBS normally needs a
-   WebSocket password. `context` has no secret getter, and saving a password in
-   `settings` would put it in plain text in `extensions.json`.
-   Request: `context.getSecret(key)` / `setSecret(key, value)` or a host-managed
-   `obsPassword` secret. Until then Camera FX reads `SIDETONE_OBS_PASSWORD` from the
-   environment.
+2. **No host secret store (optional).** `obsPasswordFile` in `dataDirectory` and
+   `SIDETONE_OBS_PASSWORD` cover the OBS password today. A host secret store would be
+   nicer because the password would not sit in a plain file. Request (optional):
+   `context.getSecret(key)` / a host-managed `obsPassword` secret. Until then the
+   `obsPasswordFile` setting is enough.
 
-3. **Permissions are shown but not passed or enforced.** `context` has no
-   `permissions.has(name)` (or granted list), and an `InstalledExtension` has no
-   permissions field. Camera FX cannot check whether `obs` / `local-overlay` were
-   granted and must assume both are allowed once `onEnable` runs.
-   Request: pass the granted permissions in `context` (or a `permissions.has()`) and do
-   not call `onEnable` until the user granted them.
+3. **Permissions are declarative, not enforced.** The host passes declared names and
+   shows them, but first-party extensions run with the app's rights. Camera FX returns
+   `needs_setup` when a declared permission is missing, but the host always passes the
+   manifest list. Request: once third-party sandboxing exists, let the user refuse a
+   permission and pass that refusal in `context.permissions`.
 
-4. **Test button has no per-sound choice.** The Test signal always has `choice: null`,
-   so with a `soundSettings`-based extension the Test button cannot run the user's
-   chosen action for a sound. Camera FX added a `testAction` setting (default
-   `element-of-surprise`) that the Test button runs.
-   Request (optional): let the detail view offer "Test with the choice of: [sound]" and
-   send that sound's saved choice with the test signal, or document the `testAction`
-   pattern for extensions with per-sound settings.
+4. **Test button has no per-sound choice (optional).** The Test signal still has
+   `choice: null`. Camera FX uses the `testAction` setting. Request (optional): a
+   "Test with the choice of [sound]" option, or keep the documented `testAction`
+   pattern.
 
-5. **No data folder for binary assets.** `context` gives `directory` but no writable
-   `dataDir` (clean plate image, cached files). Camera FX uses `<directory>/data`, which
-   is removed on reinstall.
-   Request: `context.dataDir` (or `context.directory` for the package and a separate
-   user data path per extension id).
+5. **Status detail and log are not visible in the UI.** The host stores the status
+   (`ready`, `needs_setup`, last error) and receives log lines, but the detail view shows
+   only the status label and last error. For example, the overlay URL or "Browser Source
+   not connected yet" is not visible. Request (optional): show the extension's last log
+   lines or a small status detail in the detail view.
 
-6. **No HTML panel slot yet.** `EXTENSIONS.md` says the detail page will later have a
-   place for the extension's own HTML panel in a sandboxed frame, but there is no
-   manifest field or host relay yet. Camera FX 0.2.0 therefore fits its main options in
-   `settings` + `soundSettings`. Keeping the old `panel/panel.html` in the zip is
-   harmless because manifests may not list it.
-   Request: define the panel field and the isolated-frame message relay when the
-   sandbox exists; do not allow a panel field before the sandbox is enforced.
+6. **Real OBS and Electron UI test.** Still not done: OBS Studio is not installed on the
+   build PC, and the branch host is tested through `createExtensionsManager` without the
+   Electron window. Camera FX stays out of `extensions/index.json` while the repo and
+   release are private.
 
-7. **No extension log channel.** The host logs internally, but `context` has no
-   `log(entry)` and there is no extension event log in the detail view.
-   Request (optional): `context.log(...)` with the last N entries in the detail view.
-
-8. **Small manifest/schema notes.**
-   - The settings form ignores nested object properties (`censoredBox` must be four flat
-     fields `censoredBox.x/y/w/h` in `soundSettings`). That works; it is worth stating in
-     `EXTENSIONS.md` that keys with dots are flat keys and that defaults are filled in
-     when `Use for this sound` is checked.
-   - `validateExtensionSettings` accepts a schema `properties` entry whose `type` is an
-     array or `null`; the form treats them as unsupported. Fine, just noting it.
-   - `soundSettings` fields with no `default` (for example `durationMs`) stay absent and
-     the extension uses its own action default. Good; document it.
-
-Nothing in `Dolfijn004/Sidetone` was changed. Camera FX stays out of
-`extensions/index.json` while the repo and release are private.
+Nothing in `Dolfijn004/Sidetone` was changed.
