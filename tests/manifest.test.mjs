@@ -74,13 +74,20 @@ test('root manifest is valid and uses the agreed names', () => {
   assert.equal(baseManifest.id, 'sidetone-camera-fx');
   assert.equal(baseManifest.entry, 'main.mjs');
   assert.equal(baseManifest.icon, 'icon.png');
-  assert.equal(baseManifest.panel, undefined);
+  assert.equal(baseManifest.panel, 'panel.html');
   assert.equal(baseManifest.name, 'Camera FX');
   assert.deepEqual(baseManifest.triggers, ['sound.play']);
   assert.ok(baseManifest.soundSettings && baseManifest.soundSettings.type === 'object');
   assert.deepEqual(baseManifest.permissions.map((p) => p.name), ['obs', 'local-overlay']);
   assert.equal(baseManifest.sounds, 'any');
   assert.ok(fs.existsSync(path.join(ROOT, baseManifest.icon)), 'icon file exists');
+  const panelFile = path.join(ROOT, baseManifest.panel);
+  assert.ok(fs.existsSync(panelFile), 'panel file exists');
+  const panelHtml = fs.readFileSync(panelFile, 'utf8');
+  assert.ok(Buffer.byteLength(panelHtml) <= 512 * 1024, 'panel is at most 512 KB');
+  assert.ok(!/<script\b[^>]*\bsrc=/i.test(panelHtml), 'panel has no external script');
+  assert.ok(!/<link\b[^>]*\bhref=/i.test(panelHtml), 'panel has no external stylesheet');
+  assert.ok(!/(?:src|href)=["']https?:/i.test(panelHtml), 'panel loads no remote URLs');
   assert.equal(baseManifest.version, JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
 });
 
@@ -99,8 +106,10 @@ test('manifest rejects unsafe or missing entry, icon and unknown fields', () => 
   expectInvalid(mutated((m) => { m.entry = '/abs/main.mjs'; }), 'entry');
   expectInvalid(mutated((m) => delete m.icon), 'icon');
   expectInvalid(mutated((m) => { m.icon = 'assets\\icon.png'; }), 'icon');
-  // The real branch validator rejects every unknown manifest field, including panel.
-  expectInvalid(mutated((m) => { m.panel = 'panel/panel.html'; }), 'panel is not allowed');
+  expectInvalid(mutated((m) => { m.panel = '../escape.html'; }), 'panel');
+  expectInvalid(mutated((m) => { m.panel = 'C:/tmp/panel.html'; }), 'panel');
+  expectInvalid(mutated((m) => { m.panel = 'panel.txt'; }), 'panel');
+  // The real branch validator rejects unknown fields.
   expectInvalid(mutated((m) => { m['x-perSound'] = {}; }), 'x-perSound is not allowed');
   assert.equal(safePackagePath('overlay/engine.js'), true);
   assert.equal(safePackagePath('a/../b'), false);
@@ -143,8 +152,9 @@ test('settings schema describes every action and all flat settings fields', asyn
   for (const key of ['durationMs', 'flashOpacity', 'flashPulses', 'hideSeconds', 'bossName', 'censoredBox.x', 'censoredBox.y', 'censoredBox.w', 'censoredBox.h']) {
     assert.ok(soundSchema.properties[key], `soundSettings has ${key}`);
   }
-  const expectedSettings = ['obsUrl', 'obsScene', 'cameraSource', 'overlayInputName', 'overlayWidth', 'overlayHeight', 'overlayPort', 'flashbangEnabled', 'flashMaxOpacity', 'flashPulses', 'flashCooldownMs', 'maxDurationMs', 'overlayOffsetMs', 'cleanPlateFile', 'obsPasswordFile', 'autoStartVirtualCam', 'bossName', 'testAction'];
+  const expectedSettings = ['obsUrl', 'obsScene', 'cameraSource', 'overlayInputName', 'overlayWidth', 'overlayHeight', 'overlayPort', 'flashbangEnabled', 'flashMaxOpacity', 'flashPulses', 'flashCooldownMs', 'maxDurationMs', 'overlayOffsetMs', 'cleanPlateFile', 'autoStartVirtualCam', 'bossName', 'testAction'];
   assert.deepEqual(Object.keys(schema.properties).sort(), [...expectedSettings].sort());
+  assert.equal(schema.properties.obsPasswordFile, undefined, 'the OBS password moved to the host secret store');
   const flash = schema.properties.flashMaxOpacity;
   assert.equal(flash.maximum, 0.65);
   assert.match(schema.properties.flashbangEnabled.description, /photosensitivity/i);
@@ -180,6 +190,7 @@ test('verifyPackage accepts a matching zip and rejects bad hashes, versions and 
       [MANIFEST_FILE]: JSON.stringify(baseManifest),
       'main.mjs': 'export async function activate() { return {}; }\n',
       'icon.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+      'panel.html': '<!doctype html><title>panel</title>',
       'overlay/overlay.html': '<!doctype html><title>overlay</title>',
     };
     const zip = makeZip(dir, entries);
@@ -205,10 +216,20 @@ test('verifyPackage accepts a matching zip and rejects bad hashes, versions and 
     const missingEntry = makeZip(dir, {
       [MANIFEST_FILE]: JSON.stringify(baseManifest),
       'icon.png': entries['icon.png'],
+      'panel.html': entries['panel.html'],
     });
     const missingResult = verifyPackage(missingEntry, { expectedSha256: sha256(missingEntry) });
     assert.equal(missingResult.ok, false);
     assert.ok(missingResult.errors.some((e) => e.includes('entry') && e.includes('missing')));
+
+    const missingPanel = makeZip(dir, {
+      [MANIFEST_FILE]: JSON.stringify(baseManifest),
+      'main.mjs': entries['main.mjs'],
+      'icon.png': entries['icon.png'],
+    });
+    const missingPanelResult = verifyPackage(missingPanel, { expectedSha256: sha256(missingPanel) });
+    assert.equal(missingPanelResult.ok, false);
+    assert.ok(missingPanelResult.errors.some((e) => e.includes('panel') && e.includes('missing')));
 
     const broken = path.join(dir, 'broken.zip');
     fs.writeFileSync(broken, 'not a zip');

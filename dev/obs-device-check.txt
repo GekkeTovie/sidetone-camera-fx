@@ -1,0 +1,30 @@
+OBS Virtual Camera device check
+Date: 2026-12-20 23:39:33
+Computer: DESKTOP-9GPI2BJ
+
+--- PnP Camera/Image devices ---
+Name: Logitech StreamCam
+PNPClass: Image
+Status: OK
+Manufacturer: Logitech
+DriverVersion: 1.4.40.0
+PNPDeviceID: USB\VID_046D&PID_0893&MI_00\7&25D71914&0&0000
+
+--- OBS Virtual Camera registration ---
+HKLM HKCR CLSID {A3FCE0F5-3493-419F-958A-ABA1250EC20B} exists: False
+HKLM HKCR WOW6432Node CLSID exists: False
+HKCU HKCR CLSID exists: False
+HKLM Software OBS Studio key exists: False
+
+--- DirectShow video input devices (registry) ---
+(video input device category key not found)
+
+--- OBS install folders ---
+C:\Program Files\obs-studio exists: False
+C:\Program Files (x86)\obs-studio exists: False
+
+--- OBS processes ---
+(no OBS process running)
+
+--- winget package ---
+OBSProject.OBSStudio not installed (winget: No installed package found)

@@ -1,30 +1,44 @@
-Sidetone branch: extensions-infrastructure @ 96edbae
-Package: sidetone-camera-fx-0.3.0.zip sha256=128b0a3470fb22b6fc9a8cefed287cbf460a56191aaede5b014e21c54101d54b
-Own test profile: C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-zFkH63\profile
+Sidetone branch: feat/extensions-panel-secrets @ 7007464
+Package: sidetone-camera-fx-0.4.0.zip sha256=bad0fc26ec1080f81464557a087ffebc48fbb0de1b15b4c280c0045fc9adef76
+Own test profile: C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-vEnS3K\profile
 PASS branch test mode is active for an unpackaged app
 PASS local test mode index lists Camera FX from the fixture folder (3 entries)
-PASS invalid manifest (old panel field) is refused with INVALID_PACKAGE (INVALID_PACKAGE: The extension manifest for "sidetone-camera-fx-invalid" is invalid: panel is not allowed.)
+PASS invalid manifest (unknown x-perSound field) is refused with INVALID_PACKAGE (INVALID_PACKAGE: The extension manifest for "sidetone-camera-fx-invalid" is invalid: x-perSound is not allowed.)
 PASS invalid package left no install folder
 PASS Camera FX installs from the test index (status off)
-PASS installed manifest is valid under the branch validator
-PASS installed package holds entry, icon and overlay assets
+PASS installed manifest is valid under the branch validator and declares the panel
+PASS installed package holds entry, icon, panel and overlay assets
+PASS installed panel is self-contained and within the host limit (20387 bytes)
+PASS host serves the installed panel on sidetone-panel:// with a strict CSP (status 200, default-src 'none'; script-src 'unsafe-inline'; style-src 'u...)
+PASS host panel protocol refuses other panel paths
 PASS settings form accepts the OBS URL
 PASS unreachable OBS fails enable with OBS_NOT_CONNECTED message and toggle off (OBS_NOT_CONNECTED: Extension "sidetone-camera-fx" failed to enable: OBS is not connected. Start OBS and enable the WebSocket server on port 4455.)
 PASS stored record keeps the error and is off
+PASS host secret store encrypts the OBS password on disk (C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-vEnS3K\profile\extension-secrets.json)
 PASS settings form saves OBS URL, overlay size and Test action
 PASS Camera FX enables and becomes Ready with mock OBS (status ready)
-PASS OBS password came from the file in the host extension data folder and the host data folder exists (C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-zFkH63\profile\extension-data\sidetone-camera-fx)
-PASS OBS got a Browser Source with the local overlay URL above the camera (http://127.0.0.1:52765/overlay.html?token=1296c20d0cec811524539b02e80fca3e064f8ce6d5eda67d)
+PASS OBS password came from the host secret store and the host data folder exists (C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-vEnS3K\profile\extension-data\sidetone-camera-fx)
+PASS OBS got a Browser Source with the local overlay URL above the camera (http://127.0.0.1:54181/overlay.html?token=c7af60a3327eafa043d1b5179d4c2c85975220513ddaaf64)
 PASS OBS scene has camera at index 0 and overlay on top (0:SideTone Camera, 1:SideTone Camera FX Overlay)
+PASS panel relay ready returns state with version, overlay URL and password flag (state received)
+PASS panel relay stores the OBS password in the host secret store, encrypted on disk (stored)
+PASS panel relay clears the stored OBS password (cleared)
+PASS panel relay password change reconnects OBS and reports ready again (status ready)
+PASS panel relay rejects an invalid message with INVALID_CONFIG (INVALID_CONFIG)
 PASS Test button (test signal, choice null) runs the configured Test action (cue=za-warudo)
 PASS Test action reached OBS (screenshot) and the overlay page (OBS requests: GetSourceScreenshot)
 PASS Test button keeps Camera FX ready and clears the previous last error
-PASS extension log lines arrive on the host log channel with the extension prefix (12 lines)
+PASS extension log lines arrive on the host log channel with the extension prefix (20 lines)
 PASS no log line contains the OBS password
+PASS detail view gets the last log lines of the extension (17 lines)
+PASS panel relay Test runs the configured Test action and posts a result notice (cue=za-warudo)
 PASS per-sound choice (soundSettings schema) saves for one sound ({"action":"you-died","durationMs":3000,"flashOpacity":0.65,"flashPulses":2,"hideSeconds":8,"bossName":"STREAM BOSS","censoredBox.x":0.3,"censoredBox.y":0.2,"censoredBox.w":0.4,"censoredBox.h":0.4})
 PASS invalid per-sound action is refused with INVALID_CONFIG
+PASS Test button with a chosen sound sends its saved choice instead of testAction (cue=you-died)
+PASS Test with a chosen sound reached OBS with a camera screenshot (OBS requests: GetSourceScreenshot)
+PASS Test button refuses an invalid sound id with INVALID_CONFIG (INVALID_CONFIG)
 PASS sound.play without a choice is delivered to the ready extension
-PASS sound without a choice runs no action (no overlay cue, no OBS request) (cues 1->1, OBS 0)
+PASS sound without a choice runs no action (no overlay cue, no OBS request) (cues 3->3, OBS 0)
 PASS sound.play with a choice is delivered
 PASS chosen effect (you-died) runs on the overlay page (cue=you-died, duration=3000)
 PASS chosen effect reached OBS with a camera screenshot (OBS requests: GetSourceScreenshot)
@@ -35,8 +49,8 @@ PASS toggle on again becomes Ready and recreates the overlay server (status read
 PASS new overlay URL after re-enable has a fresh token
 PASS busy overlay port fails with OVERLAY_PORT_IN_USE and turns the toggle off (OVERLAY_PORT_IN_USE: Extension "sidetone-camera-fx" failed to enable: The local overlay port is already in use. Close the other Camera FX instance and try again.)
 PASS missing clean plate fails enable with ASSET_MISSING (ASSET_MISSING: Extension "sidetone-camera-fx" failed to enable: The clean plate file "missing-plate.jpg" is missing.)
-PASS wrong OBS password fails enable with OBS_AUTH_FAILED and turns the toggle off (OBS_AUTH_FAILED: Extension "sidetone-camera-fx" failed to enable: OBS rejected the password. Check the OBS WebSocket password in SideTone.)
-PASS missing OBS password file fails enable with INVALID_CONFIG (INVALID_CONFIG: Extension "sidetone-camera-fx" failed to enable: The OBS password file "missing-password.txt" is missing in the Camera FX data folder.)
+PASS wrong OBS password from the host secret store fails enable with OBS_AUTH_FAILED and turns the toggle off (OBS_AUTH_FAILED: Extension "sidetone-camera-fx" failed to enable: OBS rejected the password. Check the OBS WebSocket password in SideTone.)
+PASS missing OBS password in the host secret store fails enable with OBS_AUTH_FAILED (OBS_AUTH_FAILED: Extension "sidetone-camera-fx" failed to enable: OBS rejected the password. Check the OBS WebSocket password in SideTone.)
 PASS invalid settings are refused with INVALID_CONFIG
 PASS valid settings save again
 PASS enable after fixes becomes Ready
@@ -48,4 +62,4 @@ PASS needs_setup extension toggles off
 PASS no forbidden OBS requests were sent
 PASS signals used the contract source values
 
-Summary: 46 passed, 0 failed
+Summary: 60 passed, 0 failed

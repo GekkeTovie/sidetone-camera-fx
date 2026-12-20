@@ -855,7 +855,7 @@
     const infoList = h(
       'dl',
       { class: 'info-list' },
-      h('dt', { text: 'Version' }), h('dd', { text: info?.version || '0.3.0' }),
+      h('dt', { text: 'Version' }), h('dd', { text: info?.version || '0.4.0' }),
       h('dt', { text: 'Data folder' }), h('dd', { text: info?.homeDir || '–' }),
       h('dt', { text: 'Overlay URL' }), h('dd', { text: info?.overlayUrl || '–' }),
       h('dt', { text: 'SideTone data folder' }), h('dd', { text: info?.sidetoneDataDir || '–' }),

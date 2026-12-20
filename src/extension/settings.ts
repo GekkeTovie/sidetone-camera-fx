@@ -23,7 +23,7 @@ import {
 } from '../core/config.js';
 
 export const EXTENSION_ID = 'sidetone-camera-fx';
-export const EXTENSION_VERSION = '0.3.0';
+export const EXTENSION_VERSION = '0.4.0';
 export const MIN_FLASH_OPACITY = 0.05;
 
 export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
@@ -42,7 +42,6 @@ export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
   maxDurationMs: MAX_MAX_DURATION_MS,
   overlayOffsetMs: 0,
   cleanPlateFile: '',
-  obsPasswordFile: '',
   autoStartVirtualCam: false,
   bossName: 'STREAM BOSS',
 };
@@ -105,7 +104,6 @@ export function normalizeExtensionSettings(input: unknown): ExtensionSettings {
     maxDurationMs: intIn(raw.maxDurationMs, d.maxDurationMs, MIN_MAX_DURATION_MS, MAX_MAX_DURATION_MS),
     overlayOffsetMs: intIn(raw.overlayOffsetMs, d.overlayOffsetMs, -500, 500),
     cleanPlateFile: assetName(raw.cleanPlateFile, d.cleanPlateFile),
-    obsPasswordFile: assetName(raw.obsPasswordFile, d.obsPasswordFile),
     autoStartVirtualCam: bool(raw.autoStartVirtualCam, d.autoStartVirtualCam),
     bossName: text(raw.bossName, d.bossName, 60),
   };

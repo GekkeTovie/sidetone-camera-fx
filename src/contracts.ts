@@ -381,7 +381,7 @@ export type ExtensionSettings = {
   overlayHeight: number;
   /** Local overlay port. 0 picks a free port. */
   overlayPort: number;
-  /** Action the SideTone Test button runs (the host sends the test signal with choice null). */
+  /** Action the SideTone Test button runs when no sound choice is chosen for the test. */
   testAction: ActionId;
   /** Flashbang is opt-in (default false) with a photosensitivity warning. */
   flashbangEnabled: boolean;
@@ -391,8 +391,6 @@ export type ExtensionSettings = {
   maxDurationMs: number;
   overlayOffsetMs: number;
   cleanPlateFile: string;
-  /** File name in the extension data folder that holds the OBS password. Empty uses SIDETONE_OBS_PASSWORD. */
-  obsPasswordFile: string;
   autoStartVirtualCam: boolean;
   bossName: string;
 };
@@ -485,6 +483,7 @@ export type ExtensionManifest = {
   description: string;
   icon: string;
   entry: string;
+  panel?: string;
   permissions: ManifestPermission[];
   triggers: string[];
   sounds: 'any' | string[];
@@ -526,6 +525,21 @@ export type PanelClientMessage =
   | { type: 'sidetone:test'; soundId?: string; actionId?: ActionId }
   | { type: 'sidetone:captureCleanPlate' }
   | { type: 'sidetone:refreshSidetone' };
+
+/** State the extension sends to its sandboxed host panel. */
+export type HostPanelState = {
+  version: string;
+  status: ExtensionStatusReport;
+  overlayUrl: string;
+  hasPassword: boolean;
+  testAction: ActionId;
+};
+
+/** Result notice the extension sends to its sandboxed host panel. */
+export type HostPanelNotice = {
+  message: string;
+  kind: 'ok' | 'error' | 'info';
+};
 
 /** Options for the shared engine (src/engine/camera-engine.ts). */
 export type CameraEngineOptions = {

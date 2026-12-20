@@ -20,6 +20,7 @@ export const ALLOWED_MANIFEST_KEYS = [
   'description',
   'icon',
   'entry',
+  'panel',
   'permissions',
   'triggers',
   'sounds',
@@ -70,6 +71,9 @@ export function validateManifest(input) {
   }
   if (!safePackagePath(m.entry) || !/\.(mjs|js)$/i.test(m.entry)) {
     errors.push('entry must be a safe relative path to a .mjs or .js file inside the package');
+  }
+  if (m.panel !== undefined && (!safePackagePath(m.panel) || !/\.html$/i.test(m.panel))) {
+    errors.push('panel must be a safe relative path to an .html file inside the package');
   }
 
   if (!Array.isArray(m.permissions)) {
@@ -229,11 +233,16 @@ export function verifyPackage(zipPath, opts = {}) {
   if (!manifestCheck.ok) errors.push(...manifestCheck.errors.map((e) => `manifest: ${e}`));
 
   if (manifest && typeof manifest === 'object') {
-    for (const key of ['entry', 'icon']) {
+    for (const key of ['entry', 'icon', 'panel']) {
       const rel = manifest[key];
       if (typeof rel === 'string' && safePackagePath(rel) && !byName.has(rel)) {
         errors.push(`manifest.${key} "${rel}" is missing from the package`);
       }
+    }
+    if (typeof manifest.panel === 'string' && byName.has(manifest.panel)) {
+      const panelEntry = byName.get(manifest.panel);
+      const size = panelEntry.header?.size ?? 0;
+      if (size > 512 * 1024) errors.push(`manifest.panel "${manifest.panel}" is larger than 512 KB`);
     }
   }
 

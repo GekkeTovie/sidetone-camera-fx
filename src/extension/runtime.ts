@@ -625,6 +625,12 @@ export class CameraFxExtensionRuntime {
     await this.engine.captureCleanPlate();
   }
 
+  /** Applies a new OBS password from the host secret store and reconnects OBS. */
+  async updateObsPassword(password: string): Promise<void> {
+    if (this.engine) this.engine.setObsPassword(password ?? '');
+    if (this.active) await this.connectObsAndReport();
+  }
+
   // ------------------------------------------------------------------ config
 
   private applyConfig(): void {

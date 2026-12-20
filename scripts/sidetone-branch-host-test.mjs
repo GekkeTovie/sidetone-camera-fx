@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 /**
  * Loads the release zip through the REAL host code of Dolfijn004/Sidetone,
- * branch `extensions-infrastructure`: electron/extensions.ts,
- * electron/extensions-dev.ts and src/shared/extensions.ts.
+ * branch `feat/extensions-panel-secrets`: electron/extensions.ts,
+ * electron/extensions-dev.ts, electron/extensions-panel.ts,
+ * electron/extensions-secrets.ts and src/shared/extensions.ts.
  *
  * It uses a fresh test profile folder, the branch's local test mode fetch
  * (`createLocalExtensionFetch`), mock OBS and a fake overlay WebSocket client
  * (the OBS Browser Source page). It proves install, invalid manifest, enable,
- * Test button (test signal, test: true, choice null), sound.play with a choice,
- * a sound without a choice, toggle off/on, known error codes (OBS_NOT_CONNECTED,
- * OBS_AUTH_FAILED, OVERLAY_PORT_IN_USE, INVALID_CONFIG, ASSET_MISSING),
- * needs_setup, the OBS password file in the extension data folder, the log
- * channel and the data folder created by the host.
+ * Test button (test signal, test: true, choice null and a chosen sound choice),
+ * sound.play with a choice, a sound without a choice, toggle off/on, known error
+ * codes (OBS_NOT_CONNECTED, OBS_AUTH_FAILED, OVERLAY_PORT_IN_USE,
+ * INVALID_CONFIG, ASSET_MISSING), needs_setup, the sandboxed panel file and CSP,
+ * panel relay messages, the OBS password in the host secret store, the recent
+ * log lines, the log channel and the data folder created by the host.
  *
  * Run:
- *   SIDETONE_BRANCH_DIR=<path to Sidetone extensions-infrastructure checkout> \
+ *   SIDETONE_BRANCH_DIR=<path to the Sidetone host branch checkout> \
  *     node scripts/sidetone-branch-host-test.mjs
  */
 import { execFileSync } from 'node:child_process';
@@ -113,6 +115,8 @@ async function bundleBranch() {
       contents: [
         "export { createExtensionsManager } from './electron/extensions.ts';",
         "export { createLocalExtensionFetch, isExtensionTestMode } from './electron/extensions-dev.ts';",
+        "export { extensionPanelResponse } from './electron/extensions-panel.ts';",
+        "export { createExtensionSecretStore } from './electron/extensions-secrets.ts';",
         "export { validateExtensionManifest, validateExtensionIndex } from './src/shared/extensions.ts';",
       ].join('\n'),
       resolveDir: BRANCH_DIR,
@@ -159,13 +163,14 @@ function makeInvalidManifestZip(fixturesDir) {
   const invalidManifest = {
     ...structuredClone(CAMERA_MANIFEST),
     id: invalidId,
-    // The old 0.1.0 manifest had this optional field. The real branch rejects it.
-    panel: 'panel/panel.html',
+    // The old local preview schema field is unknown in the host contract.
+    'x-perSound': {},
   };
   const zip = new AdmZip();
   zip.addFile('sidetone-extension.json', Buffer.from(JSON.stringify(invalidManifest, null, 2)));
   zip.addFile('main.mjs', Buffer.from('export async function onEnable() {}\n'));
   zip.addFile('icon.png', fs.readFileSync(path.join(ROOT, CAMERA_MANIFEST.icon)));
+  zip.addFile('panel.html', Buffer.from('<!doctype html><title>panel</title>'));
   const zipName = `${invalidId}-${invalidManifest.version}.zip`;
   const buffer = zip.toBuffer();
   fs.writeFileSync(path.join(fixturesDir, zipName), buffer);
@@ -176,7 +181,7 @@ function makeInvalidManifestZip(fixturesDir) {
     entry: {
       id: invalidId,
       name: 'Camera FX Invalid Manifest',
-      description: 'Fixture with the old panel field, to prove the strict manifest validator.',
+      description: 'Fixture with an unknown manifest field, to prove the strict manifest validator.',
       repo: 'GekkeTovie/sidetone-camera-fx',
       releaseTag: `v${invalidManifest.version}`,
       asset: zipName,
@@ -240,9 +245,7 @@ function obsRequestsSince(obs, index) {
 
 async function main() {
   if (!BRANCH_DIR || !fs.existsSync(path.join(BRANCH_DIR, 'electron', 'extensions.ts'))) {
-    throw new Error(
-      'Set SIDETONE_BRANCH_DIR to a checkout of Dolfijn004/Sidetone branch extensions-infrastructure.',
-    );
+    throw new Error('Set SIDETONE_BRANCH_DIR to a checkout of the Sidetone host branch.');
   }
   if (!fs.existsSync(RELEASE_ZIP)) {
     throw new Error(`${RELEASE_ZIP} is missing; run npm run package:release first.`);
@@ -251,7 +254,14 @@ async function main() {
   const branchCommit = execFileSync('git', ['-C', BRANCH_DIR, 'rev-parse', '--short', 'HEAD'], {
     encoding: 'utf8',
   }).trim();
-  out(`Sidetone branch: extensions-infrastructure @ ${branchCommit}`);
+  const branchName = (() => {
+    try {
+      return execFileSync('git', ['-C', BRANCH_DIR, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim();
+    } catch {
+      return 'detached';
+    }
+  })();
+  out(`Sidetone branch: ${branchName} @ ${branchCommit}`);
   out(`Package: ${path.basename(RELEASE_ZIP)} sha256=${sha256(fs.readFileSync(RELEASE_ZIP))}`);
 
   const branch = await bundleBranch();
@@ -284,10 +294,26 @@ async function main() {
   const fetchImpl = branch.createLocalExtensionFetch(fixturesDir);
 
   const logs = [];
+  const panelMessages = [];
+  const secretsFile = path.join(profileDir, 'extension-secrets.json');
+  const secretStore = branch.createExtensionSecretStore({
+    filePath: secretsFile,
+    cipher: {
+      isAvailable: () => true,
+      encrypt: (plain) => Buffer.from(`enc:${plain}`, 'utf8').toString('base64'),
+      decrypt: (stored) => {
+        const text = Buffer.from(stored, 'base64').toString('utf8');
+        if (!text.startsWith('enc:')) throw new Error('bad test cipher text');
+        return text.slice(4);
+      },
+    },
+  });
   const manager = branch.createExtensionsManager({
     userData: profileDir,
     fetchImpl,
     log: (line) => logs.push(line),
+    secretStore,
+    sendPanelMessage: (id, message) => panelMessages.push({ id, message }),
   });
   await manager.ready();
 
@@ -298,13 +324,13 @@ async function main() {
     available.ok ? `${available.extensions.length} entries` : JSON.stringify(available.error),
   );
 
-  // 1. Invalid manifest: the old panel field is refused by the branch validator.
+  // 1. Invalid manifest: an unknown field is refused by the branch validator.
   const invalidInstall = await manager.install(invalid.id);
   check(
-    'invalid manifest (old panel field) is refused with INVALID_PACKAGE',
+    'invalid manifest (unknown x-perSound field) is refused with INVALID_PACKAGE',
     invalidInstall.ok === false &&
       invalidInstall.error.code === 'INVALID_PACKAGE' &&
-      invalidInstall.error.message.includes('panel is not allowed'),
+      invalidInstall.error.message.includes('x-perSound is not allowed'),
     invalidInstall.ok ? 'unexpectedly installed' : `${invalidInstall.error.code}: ${invalidInstall.error.message}`,
   );
   check('invalid package left no install folder', !fs.existsSync(path.join(profileDir, 'extensions', invalid.id)));
@@ -315,15 +341,43 @@ async function main() {
   const installDir = path.join(profileDir, 'extensions', CAMERA_MANIFEST.id);
   const installedManifest = JSON.parse(fs.readFileSync(path.join(installDir, 'sidetone-extension.json'), 'utf8'));
   check(
-    'installed manifest is valid under the branch validator',
-    branch.validateExtensionManifest(installedManifest).ok === true && installedManifest.panel === undefined,
+    'installed manifest is valid under the branch validator and declares the panel',
+    branch.validateExtensionManifest(installedManifest).ok === true && installedManifest.panel === 'panel.html',
   );
   check(
-    'installed package holds entry, icon and overlay assets',
-    ['main.mjs', 'icon.png', 'overlay/overlay.html', 'overlay/overlay.js', 'overlay/overlay.css', 'overlay/engine.js'].every(
+    'installed package holds entry, icon, panel and overlay assets',
+    ['main.mjs', 'icon.png', 'panel.html', 'overlay/overlay.html', 'overlay/overlay.js', 'overlay/overlay.css', 'overlay/engine.js'].every(
       (rel) => fs.existsSync(path.join(installDir, rel)),
     ),
   );
+  const installedPanel = fs.readFileSync(path.join(installDir, 'panel.html'), 'utf8');
+  check(
+    'installed panel is self-contained and within the host limit',
+    Buffer.byteLength(installedPanel) <= 512 * 1024 &&
+      !/<script\b[^>]*\bsrc=/i.test(installedPanel) &&
+      !/<link\b[^>]*\bhref=/i.test(installedPanel) &&
+      !/(?:src|href)=["']https?:/i.test(installedPanel),
+    `${Buffer.byteLength(installedPanel)} bytes`,
+  );
+  const panelResponse = await branch.extensionPanelResponse(
+    `sidetone-panel://${CAMERA_MANIFEST.id}/panel.html`,
+    (id) => manager.panelHtml(id),
+  );
+  const panelCsp = panelResponse.headers.get('content-security-policy') ?? '';
+  const panelBody = await panelResponse.text();
+  check(
+    'host serves the installed panel on sidetone-panel:// with a strict CSP',
+    panelResponse.status === 200 &&
+      panelBody.includes('SideTone Camera FX') &&
+      panelCsp.includes("default-src 'none'") &&
+      panelCsp.includes("script-src 'unsafe-inline'"),
+    `status ${panelResponse.status}, ${panelCsp.slice(0, 60)}...`,
+  );
+  const badPanelResponse = await branch.extensionPanelResponse(
+    `sidetone-panel://${CAMERA_MANIFEST.id}/other.html`,
+    (id) => manager.panelHtml(id),
+  );
+  check('host panel protocol refuses other panel paths', badPanelResponse.status === 404);
 
   // 3. Unreachable OBS at enable.
   const deadPort = await closedPort();
@@ -349,19 +403,23 @@ async function main() {
     })(),
   );
 
-  // 4. Start mock OBS with a password, write the password file in the host's
-  // extension data folder, save settings and enable.
-  const obs = await startMockObs({ scenes: ['Main'], password: 'file-password' });
+  // 4. Start mock OBS with a password, store the password in the host secret
+  // store, save settings and enable.
+  const obs = await startMockObs({ scenes: ['Main'], password: 'host-secret' });
   const obsUrl = `ws://127.0.0.1:${obs.port}`;
   const dataDir = path.join(profileDir, 'extension-data', CAMERA_MANIFEST.id);
   fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(path.join(dataDir, 'obs-password.txt'), 'file-password\n');
-  fs.writeFileSync(path.join(dataDir, 'wrong-password.txt'), 'not-the-password\n');
+  await secretStore.set(CAMERA_MANIFEST.id, 'obsPassword', 'host-secret');
+  const secretsRaw = fs.readFileSync(secretsFile, 'utf8');
+  check(
+    'host secret store encrypts the OBS password on disk',
+    secretsRaw.includes('secretsByExtensionId') && !secretsRaw.includes('host-secret'),
+    secretsFile,
+  );
   const settingsForObs = {
     obsUrl,
     overlayWidth: 640,
     overlayHeight: 360,
-    obsPasswordFile: 'obs-password.txt',
     testAction: 'za-warudo',
   };
   const saveObs = await manager.saveSettings(CAMERA_MANIFEST.id, settingsForObs);
@@ -373,8 +431,8 @@ async function main() {
     enable.ok ? 'status ready' : JSON.stringify(enable.error),
   );
   check(
-    'OBS password came from the file in the host extension data folder and the host data folder exists',
-    enable.ok === true && fs.existsSync(dataDir) && fs.statSync(dataDir).isDirectory(),
+    'OBS password came from the host secret store and the host data folder exists',
+    enable.ok === true && (await secretStore.get(CAMERA_MANIFEST.id, 'obsPassword')) === 'host-secret' && fs.existsSync(dataDir) && fs.statSync(dataDir).isDirectory(),
     dataDir,
   );
   const obsState = obs.getState();
@@ -398,6 +456,60 @@ async function main() {
   const overlay = connectFakeOverlay(overlayWsUrl(overlayUrl));
   const overlayConnected = await waitFor(() => overlay.cues !== undefined && obs.getState() !== null, 1000);
   void overlayConnected;
+  await wait(150);
+
+  // 4b. Panel relay through the real host: ready state, password set/clear and invalid messages.
+  const panelStateFromMessages = () =>
+    [...panelMessages].reverse().find((entry) => entry.id === CAMERA_MANIFEST.id && entry.message?.type === 'state')?.message?.payload;
+  const panelReady = await manager.sendPanelMessage(CAMERA_MANIFEST.id, { type: 'ready' });
+  const panelReadyState = panelStateFromMessages();
+  check(
+    'panel relay ready returns state with version, overlay URL and password flag',
+    panelReady.ok === true &&
+      panelReadyState?.hasPassword === true &&
+      panelReadyState?.version === CAMERA_MANIFEST.version &&
+      typeof panelReadyState?.overlayUrl === 'string' &&
+      panelReadyState.overlayUrl.includes('/overlay.html?token=') &&
+      panelReadyState?.status?.state === 'ready',
+    panelReady.ok ? 'state received' : JSON.stringify(panelReady.error),
+  );
+  const setViaPanel = await manager.sendPanelMessage(CAMERA_MANIFEST.id, {
+    type: 'setObsPassword',
+    payload: { password: 'host-secret' },
+  });
+  check(
+    'panel relay stores the OBS password in the host secret store, encrypted on disk',
+    setViaPanel.ok === true &&
+      (await secretStore.get(CAMERA_MANIFEST.id, 'obsPassword')) === 'host-secret' &&
+      !fs.readFileSync(secretsFile, 'utf8').includes('host-secret'),
+    setViaPanel.ok ? 'stored' : JSON.stringify(setViaPanel.error),
+  );
+  const clearViaPanel = await manager.sendPanelMessage(CAMERA_MANIFEST.id, { type: 'clearObsPassword' });
+  check(
+    'panel relay clears the stored OBS password',
+    clearViaPanel.ok === true &&
+      (await secretStore.get(CAMERA_MANIFEST.id, 'obsPassword')) === null &&
+      panelStateFromMessages()?.hasPassword === false,
+    clearViaPanel.ok ? 'cleared' : JSON.stringify(clearViaPanel.error),
+  );
+  const resetViaPanel = await manager.sendPanelMessage(CAMERA_MANIFEST.id, {
+    type: 'setObsPassword',
+    payload: { password: 'host-secret' },
+  });
+  check(
+    'panel relay password change reconnects OBS and reports ready again',
+    resetViaPanel.ok === true &&
+      (await secretStore.get(CAMERA_MANIFEST.id, 'obsPassword')) === 'host-secret' &&
+      panelStateFromMessages()?.hasPassword === true &&
+      panelStateFromMessages()?.status?.state === 'ready',
+    resetViaPanel.ok ? `status ${panelStateFromMessages()?.status?.state}` : JSON.stringify(resetViaPanel.error),
+  );
+  const invalidPanelMessage = await manager.sendPanelMessage(CAMERA_MANIFEST.id, { type: 'x', extra: 1 });
+  check(
+    'panel relay rejects an invalid message with INVALID_CONFIG',
+    invalidPanelMessage.ok === false && invalidPanelMessage.error?.code === 'INVALID_CONFIG',
+    invalidPanelMessage.ok ? 'unexpectedly accepted' : invalidPanelMessage.error?.code,
+  );
   await wait(150);
 
   // 5. Test button: the manager sends soundId "test" with choice null.
@@ -424,7 +536,38 @@ async function main() {
     logs.some((line) => line.includes(`[extensions:${CAMERA_MANIFEST.id}]`)),
     `${logs.filter((line) => line.includes('[extensions:')).length} lines`,
   );
-  check('no log line contains the OBS password', !logs.some((line) => line.includes('file-password')));
+  check('no log line contains the OBS password', !logs.some((line) => line.includes('host-secret')));
+  const detailsAfterTest = await manager.getDetails(CAMERA_MANIFEST.id);
+  check(
+    'detail view gets the last log lines of the extension',
+    detailsAfterTest.ok === true &&
+      Array.isArray(detailsAfterTest.logs) &&
+      detailsAfterTest.logs.length > 0 &&
+      detailsAfterTest.logs.length <= 20 &&
+      detailsAfterTest.logs.every((line) => !line.includes('host-secret')),
+    detailsAfterTest.ok ? `${detailsAfterTest.logs.length} lines` : JSON.stringify(detailsAfterTest.error),
+  );
+
+  await wait(120);
+  const panelTestBefore = overlay.cues.length;
+  const panelTest = await manager.sendPanelMessage(CAMERA_MANIFEST.id, { type: 'test', payload: {} });
+  const panelTestCue = await waitFor(
+    () => overlay.cues.slice(panelTestBefore).find((cue) => cue.actionId === 'za-warudo'),
+    3000,
+  );
+  check(
+    'panel relay Test runs the configured Test action and posts a result notice',
+    panelTest.ok === true &&
+      panelTestCue?.actionId === 'za-warudo' &&
+      panelMessages.some(
+        (entry) =>
+          entry.id === CAMERA_MANIFEST.id &&
+          entry.message?.type === 'notice' &&
+          entry.message?.payload?.kind === 'ok',
+      ),
+    panelTest.ok ? `cue=${panelTestCue?.actionId}` : JSON.stringify(panelTest.error),
+  );
+  await wait(120);
 
   // 6. Per-sound choice from the soundSettings schema.
   const mappedSoundId = 'sound-mapped';
@@ -440,6 +583,32 @@ async function main() {
   );
   const badChoice = await manager.saveChoice(CAMERA_MANIFEST.id, mappedSoundId, { action: 'not-an-action' });
   check('invalid per-sound action is refused with INVALID_CONFIG', badChoice.ok === false && badChoice.error?.code === 'INVALID_CONFIG');
+
+  // 6b. Test button with a chosen sound: the host sends that sound's saved choice.
+  const testChoiceBefore = overlay.cues.length;
+  const obsBeforeTestChoice = obs.requests.length;
+  const testChoice = await manager.testSignal(CAMERA_MANIFEST.id, mappedSoundId);
+  const testChoiceCue = await waitFor(
+    () => overlay.cues.slice(testChoiceBefore).find((cue) => cue.actionId === 'you-died'),
+    3000,
+  );
+  check(
+    'Test button with a chosen sound sends its saved choice instead of testAction',
+    testChoice.ok === true && testChoiceCue?.actionId === 'you-died' && testChoice.extension?.status === 'ready',
+    testChoice.ok ? `cue=${testChoiceCue?.actionId}` : JSON.stringify(testChoice.error),
+  );
+  check(
+    'Test with a chosen sound reached OBS with a camera screenshot',
+    obsRequestsSince(obs, obsBeforeTestChoice).includes('GetSourceScreenshot'),
+    `OBS requests: ${obsRequestsSince(obs, obsBeforeTestChoice).join(', ')}`,
+  );
+  const badTestSound = await manager.testSignal(CAMERA_MANIFEST.id, 'bad sound id');
+  check(
+    'Test button refuses an invalid sound id with INVALID_CONFIG',
+    badTestSound.ok === false && badTestSound.error?.code === 'INVALID_CONFIG',
+    badTestSound.ok ? 'unexpectedly accepted' : badTestSound.error?.code,
+  );
+  await wait(120);
 
   // 7. A normal sound.play without a choice does nothing.
   const cuesBeforeNoChoice = overlay.cues.length;
@@ -463,6 +632,7 @@ async function main() {
   );
 
   // 8. A normal sound.play with a choice runs the chosen effect.
+  const cuesBeforeMapped = overlay.cues.length;
   const obsBeforeMapped = obs.requests.length;
   const signalMapped = {
     type: 'sound.play',
@@ -474,7 +644,15 @@ async function main() {
     timestamp: Date.now(),
   };
   const emitMapped = await manager.emitSignal(signalMapped);
-  const mappedCue = await waitFor(() => overlay.cues.find((cue) => cue.actionId === 'you-died'), 3000);
+  const mappedCue = await waitFor(
+    () => overlay.cues.slice(cuesBeforeMapped).find((cue) => cue.actionId === 'you-died'),
+    3000,
+  );
+  await waitFor(
+    () => obsRequestsSince(obs, obsBeforeMapped).includes('GetSourceScreenshot'),
+    1500,
+    'camera screenshot request for the mapped sound',
+  );
   const mappedRequests = obsRequestsSince(obs, obsBeforeMapped);
   check('sound.play with a choice is delivered', emitMapped.ok === true && emitMapped.delivered === 1);
   check(
@@ -546,16 +724,16 @@ async function main() {
     enableAsset.ok ? 'unexpectedly enabled' : `${enableAsset.error?.code}: ${enableAsset.error?.message}`,
   );
 
-  // 11b. OBS password file: wrong password gives OBS_AUTH_FAILED, missing file gives INVALID_CONFIG.
+  // 11b. Host secret store: a wrong secret gives OBS_AUTH_FAILED, a missing secret fails auth too.
+  await secretStore.set(CAMERA_MANIFEST.id, 'obsPassword', 'wrong-secret');
   const saveWrongPassword = await manager.saveSettings(CAMERA_MANIFEST.id, {
     ...settingsForObs,
     overlayPort: 0,
     cleanPlateFile: '',
-    obsPasswordFile: 'wrong-password.txt',
   });
   const enableWrongPassword = await manager.enable(CAMERA_MANIFEST.id);
   check(
-    'wrong OBS password fails enable with OBS_AUTH_FAILED and turns the toggle off',
+    'wrong OBS password from the host secret store fails enable with OBS_AUTH_FAILED and turns the toggle off',
     saveWrongPassword.ok === true &&
       enableWrongPassword.ok === false &&
       enableWrongPassword.extension?.enabled === false &&
@@ -564,20 +742,14 @@ async function main() {
       ? 'unexpectedly enabled'
       : `${enableWrongPassword.error?.code}: ${enableWrongPassword.error?.message}`,
   );
-  const saveMissingPassword = await manager.saveSettings(CAMERA_MANIFEST.id, {
-    ...settingsForObs,
-    overlayPort: 0,
-    cleanPlateFile: '',
-    obsPasswordFile: 'missing-password.txt',
-  });
+  await secretStore.delete(CAMERA_MANIFEST.id, 'obsPassword');
   const enableMissingPassword = await manager.enable(CAMERA_MANIFEST.id);
   check(
-    'missing OBS password file fails enable with INVALID_CONFIG',
-    saveMissingPassword.ok === true &&
-      enableMissingPassword.ok === false &&
-      enableMissingPassword.error?.code === 'INVALID_CONFIG',
+    'missing OBS password in the host secret store fails enable with OBS_AUTH_FAILED',
+    enableMissingPassword.ok === false && enableMissingPassword.error?.code === 'OBS_AUTH_FAILED',
     enableMissingPassword.ok ? 'unexpectedly enabled' : `${enableMissingPassword.error?.code}: ${enableMissingPassword.error?.message}`,
   );
+  await secretStore.set(CAMERA_MANIFEST.id, 'obsPassword', 'host-secret');
 
   // 12. Invalid settings are refused before anything changes.
   const badSettings = await manager.saveSettings(CAMERA_MANIFEST.id, {

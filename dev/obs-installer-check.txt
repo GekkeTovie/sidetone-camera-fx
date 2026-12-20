@@ -1,0 +1,40 @@
+OBS Studio installer check (official OBS Virtual Camera source)
+Date: 2026-12-20
+Computer: DESKTOP-9GPI2BJ
+
+Goal: install only the OBS Virtual Camera component, not full OBS Studio.
+
+Official release checked:
+- Repository: obsproject/obs-studio
+- Release tag: 33.0.3 (published 2026-11-22T02:06:35Z)
+- Asset: OBS-Studio-33.0.3-Windows-x64-Installer.exe
+- Size: 193809816 bytes
+- URL: https://github.com/obsproject/obs-studio/releases/download/33.0.3/OBS-Studio-33.0.3-Windows-x64-Installer.exe
+- Installer was NOT downloaded or run.
+
+Installer script checked (official OBS build tooling):
+- URL: https://github.com/obsproject/bouf/blob/master/extra/nsis/mp-installer.nsi
+- Raw: https://raw.githubusercontent.com/obsproject/bouf/master/extra/nsis/mp-installer.nsi
+- Line 45: OutFile "...OBS-Studio-${SHORTVERSION}-Full-Installer-x64.exe"
+- Line 51: RequestExecutionLevel admin
+- Lines 83-87: MUI_PAGE_WELCOME, MUI_PAGE_LICENSE, MUI_PAGE_DIRECTORY,
+  MUI_PAGE_INSTFILES, MUI_PAGE_FINISH. There is no installer components page
+  (no MUI_PAGE_COMPONENTS; grep count 0). The component-page defines at lines
+  89-90 are only used by the uninstaller (MUI_UNPAGE_COMPONENTS).
+- Line 244: Section "OBS Studio" SecCore
+- Line 250: SectionIn RO (the single install section is read-only)
+- Lines 363-366: FinishSection registers the virtual camera DLLs:
+  regsvr32.exe /s ...\core\win-dshow\data\obs-virtualcam-module32.dll
+  and, on x64, ...obs-virtualcam-module64.dll.
+- Other sections are FinishSection and uninstall sections only.
+
+Conclusion:
+- The official OBS Studio installer has one mandatory section and no component
+  selection. It cannot install only the OBS Virtual Camera; it always installs
+  full OBS Studio and registers the virtual camera during install.
+- Per the task instruction ("if the installer cannot run without full OBS Studio,
+  stop and report"), installation was stopped before downloading or running the
+  installer.
+- Nothing was installed, no files were copied, and no registry keys or
+  DirectShow filters were added. OBS Virtual Camera remains absent; see
+  dev/obs-device-check.txt.

@@ -10,34 +10,39 @@ The same shared engine also runs as a standalone companion app (Electron) for th
 Dock via a dock bridge. Both modes use one engine (`src/engine/camera-engine.ts`), one
 set of 16 action definitions (`src/core/actions.ts`) and one overlay (`src/overlay/`).
 
-- **Version:** `0.3.0` (manifest, package, tag `v0.3.0`).
+- **Version:** `0.4.0` (manifest, package, tag `v0.4.0`).
 - **Repo:** `GekkeTovie/sidetone-camera-fx` (private for now; Dolfijn004 has access).
 - **Licence:** GPL-3.0-only.
-- **Target contract:** Dolfijn004/Sidetone branch `extensions-infrastructure`, commit
-  `96edbae` (`EXTENSIONS.md`, `src/shared/extensions.ts`, `electron/extensions*.ts`).
-- **Status:** package built and verified. Tested through the real branch host code with
-  a test profile, mock OBS and a fake overlay page (`46 passed, 0 failed`), through the
-  local shell simulation (`53 passed, 0 failed`) and with `npm test` (`109 passed,
-  0 failed`). **Not yet tested with real OBS Studio** (OBS is not installed on the build
-  PC) **or inside the real Sidetone Electron window**. See
-  [docs/TESTING.md](docs/TESTING.md).
+- **Target contract:** SideTone fork host branch `feat/extensions-panel-secrets`
+  (`GekkeTovie/soundboard`, commit `7007464`, based on `extensions-infrastructure` @
+  `96edbae`); PR against `Dolfijn004/main`:
+  https://github.com/Dolfijn004/Sidetone/pull/25.
+- **Status:** package built and verified. Tested through that branch host code with a
+  test profile, mock OBS and a fake overlay page (`60 passed, 0 failed`), through the
+  local shell simulation (`53 passed, 0 failed`) and with `npm test` (`111 passed,
+  0 failed`). **Not yet tested with real OBS Studio** (OBS and the OBS Virtual Camera
+  are not installed on the build PC; installing only the virtual camera is not possible
+  with the official installer, so installation was stopped) **or inside the real
+  Sidetone Electron window**. See [docs/TESTING.md](docs/TESTING.md) and
+  [docs/OBS-VIRTUALCAM-PLAN.md](docs/OBS-VIRTUALCAM-PLAN.md).
 
 ## How the real SideTone host calls Camera FX
 
 The branch contract is in `EXTENSIONS.md`; the summary for Camera FX is in
 [docs/SHELL-CONTRACT.md](docs/SHELL-CONTRACT.md).
 
-1. The host installs `sidetone-camera-fx-0.3.0.zip` from the index / GitHub Release,
+1. The host installs `sidetone-camera-fx-0.4.0.zip` from the index / GitHub Release,
    checks the manifest, version and sha256, and unpacks it under
    `extensions/sidetone-camera-fx/`.
 2. When the user turns the extension on, the host imports `main.mjs` and calls
    `await onEnable(context)` with `context = { id, version, directory, dataDirectory,
-   settings, permissions, log }`. Camera FX checks `permissions.has('obs')` and
-   `permissions.has('local-overlay')` (a missing permission returns
-   `{ status: 'needs_setup' }`), starts its local overlay server and connects to OBS
-   WebSocket. If startup fails (for example OBS is closed, the password is wrong or the
-   overlay port is busy), `onEnable` throws an Error with the agreed `code` and the host
-   shows `Error` with that code and the toggle off.
+   settings, permissions, log, getSecret, setSecret, deleteSecret }`. Camera FX checks
+   `permissions.has('obs')` and `permissions.has('local-overlay')` (a missing permission
+   returns `{ status: 'needs_setup' }`), reads the OBS password from the host secret
+   store, starts its local overlay server and connects to OBS WebSocket. If startup
+   fails (for example OBS is closed, the password is wrong or the overlay port is
+   busy), `onEnable` throws an Error with the agreed `code` and the host shows `Error`
+   with that code and the toggle off.
 3. SideTone sends `onSignal(signal, { choice, test, dataDirectory, permissions, log })`
    for each `sound.play` signal from a sound that matches `sounds` (`"any"`). `choice`
    is the saved `soundSettings` object for that sound, or `null` when the sound has no
@@ -45,17 +50,23 @@ The branch contract is in `EXTENSIONS.md`; the summary for Camera FX is in
 4. Camera FX acts only when `choice` is an object with a valid `action`. A sound without
    a choice does nothing and does not touch OBS or the overlay.
 5. The host's **Test** button sends `soundId: "test"`, `name: "Test"`, `source: "ui"`,
-   `choice: null`, `test: true`. Camera FX runs the action in the `testAction` setting
-   (default `element-of-surprise`), because the Test signal carries no per-sound choice.
+   `choice: null`, `test: true` when no Test sound is picked, and Camera FX runs the
+   action in the `testAction` setting (default `element-of-surprise`). When a Test sound
+   with a saved choice is picked, the host sends that choice instead and Camera FX runs
+   it.
 6. Turning the extension off calls `onDisable()`. The OBS WebSocket closes, the overlay
    server stops, pending timers and overlay state are cleared, and the overlay page
    clears immediately.
+7. The detail view shows the sandboxed HTML panel from `panel.html` (iframe
+   `sandbox="allow-scripts"`, strict CSP) with status, overlay URL, Test action, clean
+   plate capture and OBS password set/clear, plus the last 20 log lines. The panel talks
+   to `onPanelMessage(message, { post, ... })` through a validated relay.
 
-The branch has no HTML panel slot and no `x-perSound`/`x-actionOptions` manifest fields.
 Settings and per-sound choices use the branch's own forms from the manifest `settings`
-and `soundSettings` JSON Schemas. Camera FX 0.3.0 ships no `panel/` folder in the zip;
-the old HTML panel (`src/panel/`) and the older `activate(context)` export stay in the
-repo for local preview and tests only. Remaining requests for Dolfijn are in
+and `soundSettings` JSON Schemas, and the OBS password lives in the host secret store
+(`extension-secrets.json`, encrypted with `safeStorage`/DPAPI), never in settings or the
+log. The old preview panel (`src/panel/`) and the older `activate(context)` export stay
+in the repo for local preview and tests only. Remaining requests for Dolfijn are in
 [docs/FEEDBACK-FOR-DOLFIJN004.md](docs/FEEDBACK-FOR-DOLFIJN004.md).
 
 ### Standalone companion mode (Stream Dock)
@@ -71,29 +82,30 @@ Bindings in this mode live in `camera-effects.json` in the SideTone data folder.
 
 ```
 sidetone-extension.json     manifest (repo root and zip root)
+panel.html                  sandboxed host panel (zip root, self-contained)
 icon.png                    extension icon (zip root)
 index.json                  prepared index entry (repo private; not in SideTone's index yet)
 src/contracts.ts            all shared types (extension, panel, engine, protocol)
 src/core/                   actions.ts (16 actions), config.ts, state.ts (CueGate)
 src/engine/camera-engine.ts shared engine: overlay HTTP/WS server, OBS manager calls, cue gate
 src/host/                   ObsClient/ObsManager (WebSocket 5), standalone CameraHost wrapper, SideTone dock-bridge client
-src/extension/entry.ts      main.mjs entry: onEnable/onDisable/onSignal (real contract) + activate (local shell)
-src/extension/contract-host.ts  adapter from the real host API to the shared runtime
+src/extension/entry.ts      main.mjs entry: onEnable/onDisable/onSignal/onPanelMessage (real contract) + activate (local shell)
+src/extension/contract-host.ts  adapter from the real host API and secret store to the shared runtime
 src/extension/              runtime.ts, shell-adapter.ts, settings.ts, storage.ts, mock-shell.ts
-src/panel/                  old HTML panel for local preview only (not in the zip, not in the manifest; no slot in the branch)
+src/panel/                  old preview panel for local preview/tests only (not in the zip)
 src/overlay/                overlay.html/js/css + engine.js (Canvas 2D visuals, dead-man timer, no audio)
 src/ui/, src/main.ts, src/preload.ts   standalone companion (Electron)
-dev/                        local test index, test extension, harness outputs
+dev/                        local test index, test extension, harness outputs, OBS checks
+docs/                       SHELL-CONTRACT, FEEDBACK-FOR-DOLFIJN004, OBS-VIRTUALCAM-PLAN, SETUP, ACTIONS, TESTING, SECURITY, CONTRACTS, evidence/
 scripts/                    package-release, verify-package, local-install-test, sidetone-branch-host-test, mock-obs, capture-evidence
 tests/                      node:test suites
-docs/                       SHELL-CONTRACT, FEEDBACK-FOR-DOLFIJN004, SETUP, ACTIONS, TESTING, SECURITY, CONTRACTS, evidence/
 ```
 
 Runtime flow with the real branch host:
 
 ```
-Sidetone extensions host (branch extensions-infrastructure)
-  |  onEnable(context) / onSignal(signal, { choice, test, ... }) / onDisable()
+Sidetone extensions host (branch feat/extensions-panel-secrets)
+  |  onEnable(context) / onSignal(signal, { choice, test, ... }) / onPanelMessage(message, ctx) / onDisable()
   v
 main.mjs (bundled src/extension/entry.ts)
   -> contract-host.ts (in-memory shell adapter; settings, choice, data folder, permissions, log from the host)
@@ -112,14 +124,15 @@ The branch manifest validator rejects unknown fields. Camera FX uses exactly the
 |---|---|
 | `id` | `sidetone-camera-fx` |
 | `name` | `Camera FX` |
-| `version` | `0.3.0` |
+| `version` | `0.4.0` |
 | `description` | `OBS camera effects triggered by sounds` |
 | `icon` | `icon.png` (repo root and zip root) |
 | `entry` | `main.mjs` (ESM bundle, only Node builtins + bundled `ws`; no `npm install` in the extension folder) |
+| `panel` | `panel.html` (self-contained HTML, max 512 KB, served at `sidetone-panel://sidetone-camera-fx/panel.html`) |
 | `permissions` | `[{ "name": "obs", "reason": "Connects to OBS to run the action you chose." }, { "name": "local-overlay", "reason": "Starts a local server for the overlay in OBS." }]` |
 | `triggers` | `["sound.play"]` |
 | `sounds` | `"any"` (the user maps any sound to any action) |
-| `settings` | JSON Schema for the extension settings form (18 fields) |
+| `settings` | JSON Schema for the extension settings form (17 fields) |
 | `soundSettings` | JSON Schema for the per-sound form (11 fields) |
 
 Extension settings (flat, saved by SideTone in `extensions.json`):
@@ -129,9 +142,10 @@ Extension settings (flat, saved by SideTone in `extensions.json`):
 `flashbangEnabled` (`false`, opt-in with photosensitivity warning), `flashMaxOpacity`
 (0–0.65, default 0.65), `flashPulses` (1–2, default 2), `flashCooldownMs` (≥ 1200,
 default 1200), `maxDurationMs` (1000–15000, default 15000), `overlayOffsetMs` (−500..500),
-`cleanPlateFile`, `obsPasswordFile` (file name in the extension data folder, default
-`""` = use `SIDETONE_OBS_PASSWORD`), `autoStartVirtualCam` (`false`), `bossName`
-(`STREAM BOSS`), `testAction` (16 action ids, default `element-of-surprise`).
+`cleanPlateFile`, `autoStartVirtualCam` (`false`), `bossName` (`STREAM BOSS`),
+`testAction` (16 action ids, default `element-of-surprise`, used when Test is pressed
+without a chosen sound). `obsPasswordFile` is gone; the OBS password lives in the host
+secret store.
 
 Per-sound fields from `soundSettings` (all optional except the default `action`, and the
 engine clamps them again): `action` (16 action ids, default `element-of-surprise`),
@@ -145,15 +159,16 @@ shape from local data.
 
 ## Release package and index
 
-`npm run package:release` bundles `main.mjs`, copies the manifest, `icon.png`, overlay
-assets, README, LICENSE and a minimal `package.json` into
-`release/sidetone-camera-fx-0.3.0.zip`, writes
-`release/sidetone-camera-fx-0.3.0.zip.sha256` (`<sha256>  <filename>`) and updates
+`npm run package:release` bundles `main.mjs`, copies the manifest, `panel.html`,
+`icon.png`, overlay assets, README, LICENSE and a minimal `package.json` into
+`release/sidetone-camera-fx-0.4.0.zip`, writes
+`release/sidetone-camera-fx-0.4.0.zip.sha256` (`<sha256>  <filename>`) and updates
 `index.json` with the same sha256. The zip root contains:
 
 ```
 sidetone-extension.json
 main.mjs
+panel.html
 icon.png
 overlay/{overlay.html, overlay.js, overlay.css, engine.js}
 README.md, LICENSE, package.json
@@ -166,14 +181,14 @@ change):
 cd sidetone-camera-fx
 npm run build
 npm run package:release
-node scripts/verify-package.mjs release/sidetone-camera-fx-0.3.0.zip --index index.json --version 0.3.0
-sha256sum release/sidetone-camera-fx-0.3.0.zip
-cat release/sidetone-camera-fx-0.3.0.zip.sha256
+node scripts/verify-package.mjs release/sidetone-camera-fx-0.4.0.zip --index index.json --version 0.4.0
+sha256sum release/sidetone-camera-fx-0.4.0.zip
+cat release/sidetone-camera-fx-0.4.0.zip.sha256
 cat index.json
 ```
 
 `index.json` in this repo is the prepared entry (`schemaVersion: 1`, `extensions[0]` with
-`repo`, `releaseTag: v0.3.0`, `asset`, `sha256`). Dolfijn's public index is
+`repo`, `releaseTag: v0.4.0`, `asset`, `sha256`). Dolfijn's public index is
 `extensions/index.json` in `Dolfijn004/Sidetone` on `main`. The branch `EXTENSIONS.md`
 says explicitly: do not add an entry for a private repository. Because this repo is
 private, no PR or entry is sent there yet. When the repo and release are public, the PR
@@ -219,8 +234,9 @@ dev flow only.
 - The Test button is available for an on and ready extension. It calls
   `manager.testSignal(id)`, which sends `sound.play` with `soundId: "test"`, `name:
   "Test"`, `tags: []`, `volume: 0.8`, `source: "ui"`, `choice: null` and `test: true`.
-  Camera FX runs `settings.testAction`. A normal sound with `choice: null` and
-  `test: false` runs no action.
+  Camera FX runs `settings.testAction`. With a chosen sound in the Test sound list, the
+  host sends that sound's saved choice and Camera FX runs it instead. A normal sound
+  with `choice: null` and `test: false` runs no action.
 - The host owns the status `off | ready | needs_setup | error`. Camera FX returns
   `{ status: 'needs_setup' }` from `onEnable` when `obs` or `local-overlay` is missing.
   Startup failures and signal failures throw an Error with `code` (one of
@@ -229,16 +245,17 @@ dev flow only.
   the toggle off for `onEnable`, and keeps the extension `ready` with a last error for
   `onSignal`. The internal runtime (used by the local shell simulation) still produces
   the full `{ state, code, message, recoverable }` report.
-- **OBS password:** the branch has no secret store. Set `obsPasswordFile` to a simple
-  file name and put the password in that file inside the extension data folder
-  (`extension-data/sidetone-camera-fx/`), or leave it empty and start SideTone with
-  `SIDETONE_OBS_PASSWORD` set. Saving settings reloads the extension with the new
-  password. The password never goes into `extensions.json` or the log.
+- **OBS password:** stored in the host secret store as secret `obsPassword` through
+  `context.getSecret`/`setSecret`/`deleteSecret` (encrypted with Electron `safeStorage`
+  / DPAPI in `extension-secrets.json`), with `SIDETONE_OBS_PASSWORD` as fallback. The
+  panel can save or clear it and reconnects OBS. The password never goes into
+  `extensions.json`, the overlay or the log.
 - **Data folder:** the host passes `context.dataDirectory`
   (`extension-data/sidetone-camera-fx/`), kept across reinstall and removal. Camera FX
-  keeps `assets/` (clean plate) and the optional OBS password file there.
+  keeps `assets/` (clean plate) there.
 - **Log:** Camera FX writes action results and startup failures through
-  `context.log()`; SideTone shows them as `[extensions:sidetone-camera-fx] ...` lines.
+  `context.log()`; SideTone shows them as `[extensions:sidetone-camera-fx] ...` lines
+  and keeps the last 20 lines in the detail view.
 
 ## OBS setup
 
@@ -310,29 +327,34 @@ SIDETONE_BRANCH_DIR=<checkout> node scripts/sidetone-branch-host-test.mjs
 
 Measured on 20 December 2026:
 
-- `npm test`: **109 tests, 109 pass, 0 fail**.
+- `npm test`: **111 tests, 111 pass, 0 fail**.
 - `scripts/local-install-test.mjs`: **53 passed, 0 failed** (local shell simulation,
   saved in `dev/local-install-test-output.txt`).
-- `scripts/sidetone-branch-host-test.mjs` against `Dolfijn004/Sidetone`
-  `extensions-infrastructure` @ `96edbae`: **46 passed, 0 failed** (saved in
-  `dev/branch-host-test-output.txt`). It loads the release zip through the branch's real
-  `createExtensionsManager` in local test mode with its own test profile, password-
-  protected mock OBS and a fake overlay WebSocket page. It covers: install, invalid
-  manifest (old `panel` field) refused with `INVALID_PACKAGE`, unreachable OBS at enable
-  with code `OBS_NOT_CONNECTED`, Ready with the OBS password from the host data folder,
-  host data folder creation, OBS Browser Source + scene order, Test button (`test: true`,
-  `choice: null`) running `testAction` (`za-warudo`), extension log lines with the
-  `[extensions:sidetone-camera-fx]` prefix and no password, per-sound choice
-  saving/validation, a `sound.play` without choice doing nothing, a mapped `sound.play`
-  (`you-died`) cue + screenshot, toggle off/on, `OVERLAY_PORT_IN_USE`, `ASSET_MISSING`,
-  wrong password `OBS_AUTH_FAILED`, missing password file `INVALID_CONFIG`, invalid
-  settings, OBS gone at Test with `OBS_NOT_CONNECTED` on a ready extension,
-  `needs_setup` (obs-only manifest fixture: no signals, no Test button, toggle off) and
-  a scan for forbidden OBS requests.
+- `npm run typecheck`: pass (strict TypeScript).
+- `scripts/sidetone-branch-host-test.mjs` against the fork branch
+  `feat/extensions-panel-secrets` @ `7007464` (`GekkeTovie/soundboard`, PR #25):
+  **60 passed, 0 failed** (saved in `dev/branch-host-test-output.txt`). It loads the
+  release zip through the branch's real `createExtensionsManager` in local test mode
+  with its own test profile, password-protected mock OBS and a fake overlay WebSocket
+  page. It covers: install, invalid manifest field refused with `INVALID_PACKAGE`,
+  unreachable OBS at enable with code `OBS_NOT_CONNECTED`, Ready with the OBS password
+  from the encrypted host secret store, panel served on `sidetone-panel://` with strict
+  CSP and other panel paths refused, OBS Browser Source + scene order, panel relay
+  state/password set-clear-reconnect/invalid message, Test button (`test: true`,
+  `choice: null`) running `testAction`, log lines with the extension prefix and no
+  password, recent log lines in the detail view, per-sound choice saving/validation,
+  Test with a chosen sound sending its choice, a `sound.play` without choice doing
+  nothing, a mapped `sound.play` (`you-died`) cue + screenshot, toggle off/on,
+  `OVERLAY_PORT_IN_USE`, `ASSET_MISSING`, wrong password `OBS_AUTH_FAILED`, missing
+  password `OBS_AUTH_FAILED`, invalid settings, OBS gone at Test with
+  `OBS_NOT_CONNECTED` on a ready extension, `needs_setup` (obs-only manifest fixture:
+  no signals, no Test button, toggle off) and a scan for forbidden OBS requests.
 
 **Not live tested:** real OBS Studio (not installed on this PC), the OBS virtual camera
-output, a physical Stream Dock, the real Sidetone Electron window (the branch host code
-is tested without its UI) and a signed installer.
+output (official installer has one mandatory full-OBS section, so only-virtual-camera
+installation was stopped; see `dev/obs-installer-check.txt` and
+`dev/obs-device-check.txt`), a physical Stream Dock, the real Sidetone Electron window
+(the branch host code is tested without its UI) and a signed installer.
 
 ## More documentation
 
@@ -349,14 +371,17 @@ is tested without its UI) and a signed installer.
 
 ## Open items
 
-1. Dolfijn's branch now has error codes, `needs_setup`, permissions, `dataDirectory` and
-   a log channel (commit `96edbae`). Still open or optional: the sandboxed HTML panel
-   slot, a host secret store, enforced permission refusal, a per-sound choice for Test,
-   and showing status detail/log lines in the detail view. See
+1. Host branch `feat/extensions-panel-secrets` (commit `7007464`) adds the sandboxed
+   panel slot, secret store, recent log lines and Test with a chosen sound; PR #25 to
+   `Dolfijn004/main` is open and not merged by us. Review/merge is up to Dolfijn. Still
+   optional: enforced permission refusal and a public extension index entry. See
    [docs/FEEDBACK-FOR-DOLFIJN004.md](docs/FEEDBACK-FOR-DOLFIJN004.md).
-2. Real OBS Studio run on Windows: scene setup, Browser Source rendering, virtual camera
-   output, Flashbang and clean plate.
+2. Real OBS Studio run on Windows: full OBS Studio install is required (the official
+   installer cannot install only the virtual camera and was not run); then scene setup,
+   Browser Source rendering, virtual camera output, Flashbang, clean plate and a real
+   captured camera frame. Bundling the virtual camera in the companion is researched in
+   [docs/OBS-VIRTUALCAM-PLAN.md](docs/OBS-VIRTUALCAM-PLAN.md) and not built.
 3. Repo/release visibility: repo is private. When public, open the PR for
-   `extensions/index.json` in `Dolfijn004/Sidetone` (not before). Releases `v0.2.0` and
-   `v0.3.0` are on this repo.
+   `extensions/index.json` in `Dolfijn004/Sidetone` (not before). Releases `v0.2.0`,
+   `v0.3.0` and `v0.4.0` are on this repo.
 4. Physical Stream Dock test for the standalone dock-bridge mode.

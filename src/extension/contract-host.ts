@@ -1,18 +1,20 @@
 /**
  * Adapter for the real Sidetone extension host API on the
- * `extensions-infrastructure` branch (commit 96edbae):
+ * `extensions-panel-secrets` branch:
  *
  *   export async function onEnable(context)
- *     // context = { id, version, directory, dataDirectory, settings, permissions, log }
+ *     // context = { id, version, directory, dataDirectory, settings, permissions, log,
+ *     //             getSecret, setSecret, deleteSecret }
  *     // may return { status: 'needs_setup' }
  *   export async function onDisable()
- *   export function onSignal(signal, { choice, test, dataDirectory, permissions, log })
+ *   export function onSignal(signal, { choice, test, dataDirectory, permissions, log, ... })
+ *   export function onPanelMessage(message, { dataDirectory, permissions, log, post, ... })
  *
  * A throw of an Error with a known `code` (and optional boolean `recoverable`)
  * keeps that code in the host. The host owns `off | ready | needs_setup | error`.
  * This file wraps the shared CameraFxExtensionRuntime with an in-memory shell
- * adapter; settings, per-sound choices, the data folder, permissions and the
- * log channel all come from the host context.
+ * adapter; settings, per-sound choices, the data folder, permissions, secrets
+ * and the log channel all come from the host context.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -21,10 +23,13 @@ import type {
   ExtensionLogEntry,
   ExtensionPermission,
   ExtensionStatusReport,
+  HostPanelNotice,
+  HostPanelState,
   PlayResult,
   SidetoneShellContext,
   SoundPlayEvent,
 } from '../contracts.js';
+import { isActionId } from '../core/actions.js';
 import { CameraFxExtensionRuntime } from './runtime.js';
 import type { ShellAdapter } from './shell-adapter.js';
 import {
@@ -39,7 +44,13 @@ export type SidetonePermissionContext = {
   has?: (name: string) => boolean;
 };
 
-export type SidetoneEnableContext = {
+export type SidetoneSecretContext = {
+  getSecret?: (key: string) => Promise<string | null> | string | null;
+  setSecret?: (key: string, value: string) => Promise<void> | void;
+  deleteSecret?: (key: string) => Promise<void> | void;
+};
+
+export type SidetoneEnableContext = SidetoneSecretContext & {
   id?: string;
   version?: string;
   directory?: string;
@@ -49,12 +60,19 @@ export type SidetoneEnableContext = {
   log?: (message: unknown) => void;
 };
 
-export type SidetoneSignalContext = {
+export type SidetoneSignalContext = SidetoneSecretContext & {
   choice?: Record<string, unknown> | null;
   test?: boolean;
   dataDirectory?: string;
   permissions?: SidetonePermissionContext;
   log?: (message: unknown) => void;
+};
+
+export type SidetonePanelContext = SidetoneSecretContext & {
+  dataDirectory?: string;
+  permissions?: SidetonePermissionContext;
+  log?: (message: unknown) => void;
+  post?: (message: unknown) => boolean;
 };
 
 export type SidetoneContractErrorCode =
@@ -72,6 +90,9 @@ const KNOWN_CODES: SidetoneContractErrorCode[] = [
   'ASSET_MISSING',
 ];
 
+const OBS_PASSWORD_SECRET = 'obsPassword';
+const OBS_PASSWORD_MAX_LENGTH = 4096;
+
 /** Error with one of the agreed extension error codes. The host reads `code` and `recoverable`. */
 export class CameraFxContractError extends Error {
   readonly code: SidetoneContractErrorCode;
@@ -88,6 +109,10 @@ export class CameraFxContractError extends Error {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : String(error);
 }
 
 function knownCode(value: unknown): SidetoneContractErrorCode | null {
@@ -110,6 +135,8 @@ type Controller = {
   settings: ReturnType<typeof normalizeExtensionSettings>;
   dataDir: string;
   log: LogSink;
+  hasPassword: boolean;
+  panelPost: ((message: unknown) => boolean) | null;
 };
 
 let active: Controller | null = null;
@@ -143,13 +170,59 @@ function logLine(entry: ExtensionLogEntry): string {
   return `${parts.join(' ')}: ${entry.message}`;
 }
 
+/** Reads a secret from the host store only. Returns null when it is missing or unreadable. */
+async function readHostSecret(
+  context: SidetoneSecretContext,
+  key: string,
+): Promise<string | null> {
+  if (typeof context.getSecret !== 'function') return null;
+  try {
+    const value = await context.getSecret(key);
+    return typeof value === 'string' && value ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function panelStateFor(controller: Controller): HostPanelState {
+  return {
+    version: EXTENSION_VERSION,
+    status: controller.runtime.getStatus(),
+    overlayUrl: controller.runtime.getOverlayUrl(),
+    hasPassword: controller.hasPassword,
+    testAction: controller.settings.testAction,
+  };
+}
+
+function postPanel(controller: Controller, message: unknown): boolean {
+  if (!controller.panelPost) return false;
+  try {
+    return controller.panelPost(message) === true;
+  } catch {
+    return false;
+  }
+}
+
+function sendPanelState(controller: Controller): void {
+  postPanel(controller, { type: 'state', payload: panelStateFor(controller) });
+}
+
+function sendPanelNotice(
+  controller: Controller,
+  message: string,
+  kind: HostPanelNotice['kind'] = 'info',
+): void {
+  postPanel(controller, { type: 'notice', payload: { message, kind } });
+}
+
 function createShell(
   directory: string,
   dataDir: string,
   settings: ReturnType<typeof normalizeExtensionSettings>,
-  password: string,
   isAllowed: (name: ExtensionPermission) => boolean,
   getLog: () => LogSink,
+  context: SidetoneEnableContext,
+  onStatus: (status: ExtensionStatusReport) => void,
 ): ShellAdapter {
   const storage: SidetoneShellContext['storage'] = {
     dataDir,
@@ -166,7 +239,10 @@ function createShell(
       /* per-sound choices are passed with each signal and owned by the host */
     },
     async getSecret(key) {
-      return key === 'obsPassword' && password ? password : null;
+      const stored = await readHostSecret(context, key);
+      if (stored !== null) return stored;
+      if (key === OBS_PASSWORD_SECRET) return process.env.SIDETONE_OBS_PASSWORD ?? null;
+      return null;
     },
   };
   return {
@@ -181,8 +257,12 @@ function createShell(
     async permissions(): Promise<Record<ExtensionPermission, boolean>> {
       return { obs: isAllowed('obs'), 'local-overlay': isAllowed('local-overlay') };
     },
-    reportStatus() {
-      /* the host owns the status; the runtime only reports onEnable / onSignal */
+    reportStatus(status) {
+      try {
+        onStatus(status);
+      } catch {
+        /* a status listener must never break the engine */
+      }
     },
     log(entry: ExtensionLogEntry) {
       try {
@@ -195,30 +275,6 @@ function createShell(
       return () => {};
     },
   };
-}
-
-function readObsPassword(
-  settings: ReturnType<typeof normalizeExtensionSettings>,
-  dataDir: string,
-): string {
-  if (!settings.obsPasswordFile) return process.env.SIDETONE_OBS_PASSWORD ?? '';
-  const file = path.join(dataDir, path.basename(settings.obsPasswordFile));
-  if (!fs.existsSync(file)) {
-    throw new CameraFxContractError(
-      'INVALID_CONFIG',
-      `The OBS password file "${settings.obsPasswordFile}" is missing in the Camera FX data folder.`,
-    );
-  }
-  try {
-    return fs.readFileSync(file, 'utf8').replace(/\r?\n$/, '');
-  } catch (error) {
-    throw new CameraFxContractError(
-      'INVALID_CONFIG',
-      `The OBS password file "${settings.obsPasswordFile}" could not be read: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
-  }
 }
 
 export async function onEnable(
@@ -242,7 +298,6 @@ export async function onEnable(
       throw new CameraFxContractError('ASSET_MISSING', `The clean plate file "${settings.cleanPlateFile}" is missing.`);
     }
   }
-  const password = readObsPassword(settings, dataDir);
   const isAllowed = permissionReader(context.permissions);
   const sink: LogSink = typeof context.log === 'function' ? context.log : NO_LOG;
   const controller: Controller = {
@@ -250,8 +305,20 @@ export async function onEnable(
     settings,
     dataDir,
     log: sink,
+    hasPassword: (await readHostSecret(context, OBS_PASSWORD_SECRET)) !== null,
+    panelPost: null,
   };
-  const shell = createShell(directory, dataDir, settings, password, isAllowed, () => controller.log);
+  const shell = createShell(
+    directory,
+    dataDir,
+    settings,
+    isAllowed,
+    () => controller.log,
+    context,
+    () => {
+      sendPanelState(controller);
+    },
+  );
   const runtime = new CameraFxExtensionRuntime(shell, { overlayDir: path.join(directory, 'overlay') });
   controller.runtime = runtime;
   active = controller;
@@ -276,6 +343,7 @@ export async function onDisable(): Promise<void> {
   const controller = active;
   active = null;
   if (!controller) return;
+  controller.panelPost = null;
   try {
     await controller.runtime.deactivate();
   } catch {
@@ -300,8 +368,9 @@ export async function onSignal(
       ? context.test
       : soundId === 'test' && rawChoice === null;
 
-  // The Test button sends soundId "test" with choice null and test: true.
-  // A normal sound with no choice does nothing and does not touch OBS or the overlay.
+  // The Test button sends soundId "test" with test: true. With a chosen sound the
+  // host also passes that sound's saved choice. Without a choice the test uses
+  // the configured testAction.
   if (rawChoice === null) {
     if (!isTest) return false;
     const result = await controller.runtime.testTrigger({ actionId: controller.settings.testAction });
@@ -338,6 +407,101 @@ export async function onSignal(
     throw new CameraFxContractError(code, result.message || 'OBS is not connected.');
   }
   return result.accepted;
+}
+
+export async function onPanelMessage(
+  message: unknown,
+  context: SidetonePanelContext = {},
+): Promise<boolean> {
+  if (!isRecord(message) || typeof message.type !== 'string') return false;
+  const controller = active;
+  if (!controller || !controller.runtime.isActive) return false;
+  if (isRecord(context) && typeof context.log === 'function') controller.log = context.log;
+  if (isRecord(context) && typeof context.post === 'function') {
+    const post = context.post;
+    controller.panelPost = (out) => post(out) === true;
+  }
+  const payload = isRecord(message.payload) ? message.payload : {};
+
+  switch (message.type) {
+    case 'ready':
+    case 'refresh':
+      sendPanelState(controller);
+      return true;
+
+    case 'test': {
+      const actionId: ActionId = isActionId(payload.actionId)
+        ? payload.actionId
+        : controller.settings.testAction;
+      const result = await controller.runtime.testTrigger({ actionId });
+      sendPanelNotice(
+        controller,
+        result.message || (result.accepted ? 'Test action started.' : 'Test action failed.'),
+        result.accepted ? 'ok' : 'error',
+      );
+      sendPanelState(controller);
+      return result.accepted;
+    }
+
+    case 'captureCleanPlate': {
+      try {
+        await controller.runtime.captureCleanPlate();
+        sendPanelNotice(controller, 'Clean plate captured.', 'ok');
+      } catch (error) {
+        sendPanelNotice(controller, `Clean plate capture failed: ${errorText(error)}`, 'error');
+      }
+      sendPanelState(controller);
+      return true;
+    }
+
+    case 'setObsPassword': {
+      const password = typeof payload.password === 'string' ? payload.password : '';
+      if (!password || password.length > OBS_PASSWORD_MAX_LENGTH) {
+        throw new CameraFxContractError(
+          'INVALID_CONFIG',
+          `Enter an OBS password of 1 to ${OBS_PASSWORD_MAX_LENGTH} characters.`,
+        );
+      }
+      if (typeof context.setSecret !== 'function') {
+        throw new CameraFxContractError('INVALID_CONFIG', 'Secret storage is not available to this extension.');
+      }
+      try {
+        await context.setSecret(OBS_PASSWORD_SECRET, password);
+      } catch (error) {
+        throw new CameraFxContractError(
+          'INVALID_CONFIG',
+          `Could not store the OBS password: ${errorText(error)}`,
+        );
+      }
+      controller.hasPassword = true;
+      await controller.runtime.updateObsPassword(password);
+      sendPanelNotice(controller, 'OBS password stored. Reconnecting to OBS.', 'ok');
+      sendPanelState(controller);
+      return true;
+    }
+
+    case 'clearObsPassword': {
+      if (typeof context.deleteSecret !== 'function') {
+        throw new CameraFxContractError('INVALID_CONFIG', 'Secret storage is not available to this extension.');
+      }
+      try {
+        await context.deleteSecret(OBS_PASSWORD_SECRET);
+      } catch (error) {
+        throw new CameraFxContractError(
+          'INVALID_CONFIG',
+          `Could not remove the OBS password: ${errorText(error)}`,
+        );
+      }
+      controller.hasPassword = false;
+      await controller.runtime.updateObsPassword(process.env.SIDETONE_OBS_PASSWORD ?? '');
+      sendPanelNotice(controller, 'Stored OBS password removed.', 'ok');
+      sendPanelState(controller);
+      return true;
+    }
+
+    default:
+      return false;
+  }
 }
 
 /** Test helpers for the contract adapter (not used by the SideTone host). */

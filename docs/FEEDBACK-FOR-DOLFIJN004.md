@@ -1,68 +1,75 @@
-# Feedback for Dolfijn004: Camera FX on `extensions-infrastructure` (96edbae)
+# Feedback for Dolfijn004: Camera FX and the SideTone extension host
 
-Status after commit `96edbae` (20 December 2026). Tested against `Dolfijn004/Sidetone`
-branch `extensions-infrastructure`, commit `96edbae`. Camera FX 0.3.0 loads, enables,
-receives `onSignal` and runs actions through the branch host with its own test profile,
-mock OBS (with password) and a fake overlay page (`46 passed, 0 failed`,
-`dev/branch-host-test-output.txt`).
+Status: 20 December 2026. Camera FX 0.4.0 works against the new host branch
+`feat/extensions-panel-secrets` in fork `GekkeTovie/soundboard`, commit `7007464`
+(based on `extensions-infrastructure` @ `96edbae`). The PR against
+`Dolfijn004/main` is https://github.com/Dolfijn004/Sidetone/pull/25 (open, not
+merged by us; `main` does not contain `extensions-infrastructure` yet).
 
-## Resolved by 96edbae (thanks)
+## Built in the host branch and used by Camera FX 0.4.0
 
-- **Error codes:** a thrown Error with `code` and `recoverable` keeps the agreed code
-  (`OBS_NOT_CONNECTED`, `OBS_AUTH_FAILED`, `OVERLAY_PORT_IN_USE`, `INVALID_CONFIG`,
-  `ASSET_MISSING`). Verified for all five codes through `createExtensionsManager`.
-- **`needs_setup`:** `onEnable` may return `{ status: 'needs_setup' }`; the extension
-  stays on, gets no signals and shows no Test button. Camera FX uses it when a declared
-  permission is missing. Verified with an obs-only manifest fixture.
-- **Permissions in `context`:** `permissions.list` and `permissions.has(name)` work in
-  `onEnable` and `onSignal`.
-- **Data folder:** `dataDirectory` is created before `onEnable`, separate from the
-  install folder and kept across reinstall/remove. Camera FX stores assets and the
-  optional password file there.
-- **Log channel:** `log(message)` writes `[extensions:sidetone-camera-fx] ...` lines.
-  Verified that action logs arrive and contain no password.
-- **Test flag:** `onSignal` gets `test: true` only for the Test button. Camera FX no
-  longer has to detect the test signal by `soundId: "test"`.
-- **Settings reload:** saving settings stops and re-enables the extension; the new OBS
-  settings (including `obsPasswordFile`) apply at once. Verified with wrong and correct
-  password files.
-- **Flat schema keys:** dots are flat keys and defaults are documented in
-  `EXTENSIONS.md`; the Camera FX form works as expected.
+- **Sandboxed HTML panel slot.** Manifest field `panel` points to a self-contained
+  HTML file (at most 512 KB, required in the zip). The detail view shows it in an
+  iframe with `sandbox="allow-scripts"`, `referrerpolicy="no-referrer"` and a
+  fixed `sidetone-panel://<id>/panel.html` URL served with a strict CSP
+  (`default-src 'none'`). A validated message relay (`{ type, payload? }`, JSON
+  object, at most 64 KB) connects the panel to `onPanelMessage(message, context)`
+  and back through `context.post`. Camera FX 0.4.0 ships `panel.html` with live
+  status, overlay URL, a Test action button, clean plate capture and OBS password
+  set/clear.
+- **Recent log lines.** The host keeps the last 20 lines per extension from
+  `context.log` in memory and returns them in `getDetails().logs`; the detail view
+  shows `Recent log`. Lines clear on enable, reload and remove, and stay after
+  toggle off.
+- **Test button with a chosen sound.** The detail view can pick a library sound
+  with a saved choice; the host sends that sound's saved choice with the fixed
+  Test signal (`soundId: "test"`, `test: true`). Without a sound the choice stays
+  `null`. An invalid or not-allowed sound id gives `INVALID_CONFIG`. Camera FX
+  uses the chosen choice and falls back to `testAction` when there is none.
+- **Host secret store.** Values are encrypted with Electron `safeStorage` (DPAPI
+  on Windows), kept per extension id in `extension-secrets.json` in userData,
+  separate from `extensions.json`, with serialized atomic writes and a corrupt
+  backup. `context.getSecret` / `setSecret` / `deleteSecret` work in `onEnable`,
+  `onSignal` and `onPanelMessage`. Removing an extension deletes its secrets.
+  Camera FX reads the OBS password from the `obsPassword` secret (falling back to
+  `SIDETONE_OBS_PASSWORD`), and its panel can set or clear it. The old
+  `obsPasswordFile` setting is gone.
 
-## Still open or optional
+Branch-host verification (`scripts/sidetone-branch-host-test.mjs`, 60 passed,
+0 failed; `dev/branch-host-test-output.txt`) covers the panel file and CSP, the
+panel relay, secret store encryption and password set/clear, Test with `choice:
+null`, Test with a chosen sound choice, log lines in details, and the existing
+install/enable/signal/error/`needs_setup` paths.
 
-1. **No HTML panel slot yet.** The branch renders only the `settings` and
-   `soundSettings` forms and rejects a manifest `panel` field. Camera FX 0.3.0 ships no
-   panel and fits its options in the forms. A richer panel (clean-plate capture button,
-   live status, latency log, per-sound bulk edit) needs a sandboxed frame, a manifest
-   field and a message relay. Request: only add that field when the sandbox exists.
+## Still open or pending
 
-2. **No host secret store (optional).** `obsPasswordFile` in `dataDirectory` and
-   `SIDETONE_OBS_PASSWORD` cover the OBS password today. A host secret store would be
-   nicer because the password would not sit in a plain file. Request (optional):
-   `context.getSecret(key)` / a host-managed `obsPassword` secret. Until then the
-   `obsPasswordFile` setting is enough.
+1. **Real OBS Studio and the OBS Virtual Camera are not installed.**
+   `dev/obs-device-check.txt` shows only the Logitech StreamCam (driver
+   1.4.40.0), no OBS Virtual Camera CLSID, no DirectShow video category, no OBS
+   folder and no OBS process. The official OBS Studio 33.0.3 installer has one
+   mandatory `OBS Studio` section and no component selection
+   (`dev/obs-installer-check.txt`); installing only the virtual camera is not
+   possible without full OBS Studio, so installation was stopped before download
+   or run. The real effect test (OBS scene, Browser Source, WebSocket, virtual
+   camera frame) therefore remains untested. Bundling the virtual camera in the
+   companion is researched in [OBS-VIRTUALCAM-PLAN.md](OBS-VIRTUALCAM-PLAN.md):
+   technically possible, but GPL-2.0, admin registration and a native NV12 writer
+   make it a separate project; recommendation is full OBS Studio for now.
+2. **SideTone Electron window UI.** The host code is tested through
+   `createExtensionsManager` with a fake overlay and mock OBS; the panel iframe,
+   live log section and Test sound select were not clicked in a real Electron
+   window. The panel's own HTML was verified for self-containment and CSP, and its
+   message flow through the real manager, not visually in the app.
+3. **PR review and merge.** `Dolfijn004/main` does not contain the extension
+   infrastructure yet. The branch is based on `extensions-infrastructure`
+   (`96edbae`), so review commit `7007464` or merge that branch first. We did not
+   merge or force anything.
+4. **Permissions are declarative, not enforced.** The host passes declared names
+   and shows them, but first-party extensions run with the app's rights.
+   Request: once third-party sandboxing exists, let the user refuse a permission
+   and pass that refusal in `context.permissions`.
+5. **Public extension index.** Camera FX remains out of
+   `extensions/index.json` while the repo and release are private.
 
-3. **Permissions are declarative, not enforced.** The host passes declared names and
-   shows them, but first-party extensions run with the app's rights. Camera FX returns
-   `needs_setup` when a declared permission is missing, but the host always passes the
-   manifest list. Request: once third-party sandboxing exists, let the user refuse a
-   permission and pass that refusal in `context.permissions`.
-
-4. **Test button has no per-sound choice (optional).** The Test signal still has
-   `choice: null`. Camera FX uses the `testAction` setting. Request (optional): a
-   "Test with the choice of [sound]" option, or keep the documented `testAction`
-   pattern.
-
-5. **Status detail and log are not visible in the UI.** The host stores the status
-   (`ready`, `needs_setup`, last error) and receives log lines, but the detail view shows
-   only the status label and last error. For example, the overlay URL or "Browser Source
-   not connected yet" is not visible. Request (optional): show the extension's last log
-   lines or a small status detail in the detail view.
-
-6. **Real OBS and Electron UI test.** Still not done: OBS Studio is not installed on the
-   build PC, and the branch host is tested through `createExtensionsManager` without the
-   Electron window. Camera FX stays out of `extensions/index.json` while the repo and
-   release are private.
-
-Nothing in `Dolfijn004/Sidetone` was changed.
+Nothing in `Dolfijn004/Sidetone` main was changed directly; all host work is on
+the fork branch above.

@@ -6,12 +6,12 @@
  *   index.json (root) gets the sha256
  *
  * Package layout at the zip root:
- *   sidetone-extension.json, main.mjs, icon.png,
+ *   sidetone-extension.json, main.mjs, panel.html, icon.png,
  *   overlay/{overlay.html,overlay.js,overlay.css,engine.js},
  *   README.md, LICENSE, package.json
  *
- * The old HTML panel (src/panel/) is not shipped: the branch host renders only
- * the settings and per-sound forms from the manifest schemas.
+ * panel.html is the self-contained sandboxed panel declared in the manifest.
+ * The old preview panel (src/panel/) stays in the repo for local preview only.
  */
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
@@ -95,6 +95,7 @@ async function main() {
 
   copyInto(staging, MANIFEST_FILE);
   copyInto(staging, manifest.icon, manifest.icon);
+  if (manifest.panel) copyInto(staging, manifest.panel, manifest.panel);
   copyInto(staging, 'README.md');
   copyInto(staging, 'LICENSE');
   for (const name of ['overlay.html', 'overlay.js', 'overlay.css', 'engine.js']) {
@@ -113,10 +114,10 @@ async function main() {
   await bundleEntry(staging);
 
   // Smoke-check that the bundle imports in plain Node and exposes the SideTone
-  // host functions onEnable/onDisable/onSignal (plus activate for local runs).
+  // host functions onEnable/onDisable/onSignal/onPanelMessage (plus activate for local runs).
   try {
     const mod = await import(`${pathToFileURL(path.join(staging, 'main.mjs')).href}?t=${Date.now()}`);
-    for (const name of ['onEnable', 'onDisable', 'onSignal']) {
+    for (const name of ['onEnable', 'onDisable', 'onSignal', 'onPanelMessage']) {
       if (typeof mod[name] !== 'function') throw new Error(`bundle does not export ${name}()`);
     }
     const activate = typeof mod.activate === 'function' ? mod.activate : mod.default && mod.default.activate;

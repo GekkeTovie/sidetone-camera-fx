@@ -1,10 +1,11 @@
 {
   "id": "sidetone-camera-fx",
   "name": "Camera FX",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "OBS camera effects triggered by sounds",
   "icon": "icon.png",
   "entry": "main.mjs",
+  "panel": "panel.html",
   "permissions": [
     {
       "name": "obs",
@@ -136,13 +137,6 @@
         "default": "",
         "maxLength": 120
       },
-      "obsPasswordFile": {
-        "type": "string",
-        "title": "OBS password file",
-        "description": "File name in the Camera FX data folder that holds the OBS WebSocket password. Empty uses the SIDETONE_OBS_PASSWORD environment variable. Saving settings reloads the extension with the new password.",
-        "default": "",
-        "maxLength": 120
-      },
       "autoStartVirtualCam": {
         "type": "boolean",
         "title": "Start virtual camera automatically",
@@ -159,7 +153,7 @@
       "testAction": {
         "type": "string",
         "title": "Test button action",
-        "description": "Action the Test button runs. SideTone sends the Test signal without a per-sound choice, so this setting picks the effect.",
+        "description": "Action the Test button runs when no sound is chosen in the Test sound list. A chosen sound sends its own saved per-sound choice instead.",
         "enum": [
           "flashbang",
           "element-of-surprise",

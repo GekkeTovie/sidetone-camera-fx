@@ -66,6 +66,6 @@ on the build PC).
   uses `censoredBox.x/y/w/h` (0–1, w/h > 0). The runtime maps this to the engine's
   `{ actionId, options }` shape and also accepts the older `{ actionId, options }`
   shape from the local simulation and panel. Without a choice no action runs. The
-  Test button sends `choice: null` and runs the `testAction` setting.
+  Test button sends `choice: null` and runs the `testAction` setting; when a Test sound with a saved choice is picked, that choice runs instead.
 - **User files:** if you use your own clip or sound, you are responsible for its rights.
   Nothing copyrighted is shipped.

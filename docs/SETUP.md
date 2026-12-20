@@ -1,10 +1,14 @@
 # Installation and setup
 
 This guide covers the SideTone extension (main path), the OBS setup, and the standalone
-companion app. The extension contract is the one on Dolfijn004/Sidetone branch
-`extensions-infrastructure` (commit 96edbae): `onEnable(context)`, `onDisable()` and
-`onSignal(signal, { choice, test, dataDirectory, permissions, log })`. Test with the branch host test in [TESTING.md](TESTING.md)
-or with the older local host simulation. Missing branch pieces are listed in
+companion app. The extension contract is the one on fork branch
+`feat/extensions-panel-secrets` (`GekkeTovie/soundboard` @ `7007464`, based on
+`Dolfijn004/Sidetone` `extensions-infrastructure` @ `96edbae`; PR #25):
+`onEnable(context)`, `onDisable()`,
+`onSignal(signal, { choice, test, dataDirectory, permissions, log })` and
+`onPanelMessage(message, { post, ... })`, plus the host secret store and sandboxed
+`panel` slot. Test with the branch host test in [TESTING.md](TESTING.md) or with the
+older local host simulation. Remaining gaps and the PR are in
 [FEEDBACK-FOR-DOLFIJN004.md](FEEDBACK-FOR-DOLFIJN004.md).
 
 ## Requirements
@@ -28,14 +32,14 @@ npm install
 npm run build
 npm test
 npm run package:release
-node scripts/verify-package.mjs release/sidetone-camera-fx-0.3.0.zip --index index.json --version 0.3.0
+node scripts/verify-package.mjs release/sidetone-camera-fx-0.4.0.zip --index index.json --version 0.4.0
 ```
 
-`npm run package:release` writes `release/sidetone-camera-fx-0.3.0.zip`,
-`release/sidetone-camera-fx-0.3.0.zip.sha256` and updates the sha256 in root
+`npm run package:release` writes `release/sidetone-camera-fx-0.4.0.zip`,
+`release/sidetone-camera-fx-0.4.0.zip.sha256` and updates the sha256 in root
 `index.json`.
 
-### 2. Install in SideTone (branch `extensions-infrastructure`)
+### 2. Install in SideTone (branch `feat/extensions-panel-secrets`)
 
 1. SideTone reads its index `extensions/index.json` from main. The public entry for
    `sidetone-camera-fx` is only added after this repo and the release are public.
@@ -44,8 +48,8 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.3.0.zip --index ind
    harness `scripts/sidetone-branch-host-test.mjs` calls the real branch host code with
    its own test profile and a local fixture folder.
 3. The host downloads the zip, verifies manifest, version and sha256, and unpacks it
-   into the extension's own folder (`sidetone-extension.json`, `main.mjs`, `icon.png`,
-   `overlay/`). The manifest has only the fields of the real contract.
+   into the extension's own folder (`sidetone-extension.json`, `main.mjs`, `panel.html`,
+   `icon.png`, `overlay/`). The manifest has only the fields of the real contract.
 4. A fresh install loads no extension code. Open **Extensions**, install/enable
    **Camera FX**, and review the two permissions:
    - `obs` — connects to OBS to run the action you chose;
@@ -54,9 +58,10 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.3.0.zip --index ind
    `permissions.has(name)` to the extension. If `obs` or `local-overlay` is missing,
    Camera FX returns `{ status: 'needs_setup' }`: the extension stays on, gets no
    signals and shows no Test button until you fix it and save settings or toggle it.
-5. After enabling, the detail view shows the simple settings form from the manifest
-   `settings` schema and a **Per sound** section built from `soundSettings`. The branch
-   has no HTML panel slot; Camera FX ships no panel and fits all options in these forms.
+5. After enabling, the detail view shows the sandboxed Camera FX panel (`panel.html`:
+   live status, overlay URL, Test action, clean plate capture, OBS password set/clear),
+   the settings form from the manifest `settings` schema, the **Per sound** section
+   built from `soundSettings`, and the last log lines.
 
 ### 3. OBS preparation
 
@@ -70,40 +75,46 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.3.0.zip --index ind
    `SideTone Camera FX` with the camera at the bottom and the Browser Source
    `SideTone Camera FX Overlay` above it, then switches your virtual camera output
    manually (once) to that scene.
-5. OBS password: the branch has no secret store. Either put the password in a text file
-   in the extension data folder, for example
-   `%APPDATA%\Sidetone\extension-data\sidetone-camera-fx\obs-password.txt`, and set
-   **OBS password file** (`obsPasswordFile`) to `obs-password.txt`, or leave that setting
-   empty and start SideTone with `SIDETONE_OBS_PASSWORD` set. A configured file that is
-   missing fails enable with `INVALID_CONFIG`. Saving settings reloads the extension
-   with the new password. The older shell simulation path still uses secret key
-   `obsPassword`.
+5. OBS password: after enabling, open the Camera FX panel and type the password in
+   **OBS password**, then press **Save password** (or **Clear stored password**). The
+   host stores it in its encrypted secret store (`extension-secrets.json` in SideTone
+   userData, `safeStorage`/DPAPI on Windows) under the key `obsPassword`; the panel
+   reconnects OBS. If no secret is stored, Camera FX falls back to the
+   `SIDETONE_OBS_PASSWORD` environment variable. The password never goes into
+   `extensions.json`, the overlay or logs. The older shell simulation path uses secret
+   key `obsPassword` from its `getSecret` hook.
 
 ### 4. Settings and per-sound choices
 
 - Extension settings live in `extensions.json` in the record's `settings` object
-  (18 flat fields: OBS URL/scene/camera source/overlay input name, size and port,
+  (17 flat fields: OBS URL/scene/camera source/overlay input name, size and port,
   Flashbang opt-in and limits, max duration, overlay timing offset, clean plate file,
-  OBS password file, auto-start virtual camera, boss name, Test button action).
+  auto-start virtual camera, boss name, Test button fallback action).
 - Per-sound choices live in `choicesByExtensionId['sidetone-camera-fx'][soundId]` and
   are flat `soundSettings` values: `{ action, durationMs, flashOpacity, flashPulses,
   hideSeconds, bossName, "censoredBox.x/y/w/h" }`. No choice means the sound does
   nothing. Use **Per sound** in the detail view: tick **Use for this sound**, choose
   one of the 16 actions and the extra fields.
-- The **Test** button sends `soundId: "test"` with `choice: null` and `test: true`.
-  Camera FX runs the action in the `testAction` setting (default `element-of-surprise`).
-- Secrets stay local and never go into a soundpack or profile.
+- The **Test** button sends `soundId: "test"` with `choice: null` and `test: true`
+  when no Test sound is picked; Camera FX runs the action in the `testAction` setting
+  (default `element-of-surprise`). Pick a library sound with a saved choice in the Test
+  sound list and press **Test**: the host sends that sound's saved choice and Camera FX
+  runs it instead. The panel's **Test action** button runs `testAction` and shows a
+  notice.
+- Secrets stay local in the host secret store and never go into a soundpack or profile.
 
 ### 5. Clean plate and testing
 
 1. Contract mode uses the host data folder `extension-data/sidetone-camera-fx/`
    (`context.dataDirectory`). Without a clean plate file under `assets/`, disappear
    actions use the limited smoke fallback and never cover the camera. A configured
-   `cleanPlateFile` that is missing makes enable fail with `ASSET_MISSING`. The branch
-   has no clean-plate capture button; the standalone companion can capture one.
+   `cleanPlateFile` that is missing makes enable fail with `ASSET_MISSING`. Use
+   **Capture clean plate** in the Camera FX panel or in the standalone companion to
+   capture one.
 2. Save an action for a sound in **Per sound**, enable the extension and press **Test**.
-   The Test button sends the fixed test signal with `choice: null`, so it runs
-   `testAction`. A normal sound without a choice does nothing.
+   Without a picked Test sound it runs `testAction`; with a picked sound it runs that
+   sound's saved choice. Check the `Recent log` lines in the detail view. A normal sound
+   without a choice does nothing.
 3. Flashbang is opt-in: enable it only after reading the photosensitivity warning.
    Hard limits: max 65% white, max 2 pulses, cooldown at least 1.2 s.
 4. Disable the extension to verify clean shutdown: overlay clears, overlay server stops,
@@ -181,10 +192,9 @@ nested form in `camera-effects.json`; defaults are the same):
 | `maxDurationMs` | 15000 | 1000–15000 |
 | `overlayOffsetMs` | 0 | −500..500 ms |
 | `cleanPlateFile` | `""` | safe basename in `<dataDirectory>/assets` |
-| `obsPasswordFile` | `""` | safe basename in `<dataDirectory>`; empty = use `SIDETONE_OBS_PASSWORD` |
 | `autoStartVirtualCam` | `false` | start OBS virtual camera if off |
 | `bossName` | `STREAM BOSS` | max 60 chars |
-| `testAction` | `element-of-surprise` | action the Test button runs (16 actions) |
+| `testAction` | `element-of-surprise` | action the Test button runs when no Test sound is picked (16 actions) |
 
 Invalid values are clamped or dropped on every load/save. Inputs are normalised in the
 settings form and again in the runtime/engine.
@@ -193,11 +203,11 @@ settings form and again in the runtime/engine.
 
 | Problem | Check / fix |
 |---|---|
-| OBS connection fails or auth error | Is the WebSocket server enabled on port 4455? Correct URL/password? The host stores `OBS_AUTH_FAILED` or `OBS_NOT_CONNECTED` as the error code. Check `obsPasswordFile` or `SIDETONE_OBS_PASSWORD`, fix it, save settings (reloads) and press Test |
+| OBS connection fails or auth error | Is the WebSocket server enabled on port 4455? Correct URL/password? The host stores `OBS_AUTH_FAILED` or `OBS_NOT_CONNECTED` as the error code. Save the password again in the Camera FX panel (or check `SIDETONE_OBS_PASSWORD` fallback) and press Test |
 | Extension shows Needs setup | `obs` or `local-overlay` is missing from the permissions the host passes in `context.permissions`. Check the manifest permissions; save settings or toggle the extension off/on after a fix |
-| Error `INVALID_CONFIG` at enable | Check the settings form values; a configured `obsPasswordFile` that is missing gives this code too |
+| Error `INVALID_CONFIG` at enable | Check the settings form values; bad `cleanPlateFile`/config or an invalid panel message uses this code too |
 | Error `LOAD_FAILED` | The thrown error had no known code; read the message |
-| No overlay / overlay not ready | Is the scene `SideTone Camera FX` active in the virtual camera output? Does the Browser Source `SideTone Camera FX Overlay` show the local overlay URL? Check the OBS scene and sources in OBS; the branch detail view has no status detail yet |
+| No overlay / overlay not ready | Is the scene `SideTone Camera FX` active in the virtual camera output? Does the Browser Source `SideTone Camera FX Overlay` show the local overlay URL? Check the OBS scene and sources, the Camera FX panel status/overlay URL and the `Recent log` lines in the detail view |
 | Scene exists already | The engine reuses the scene and existing camera source; only its own Browser Source and stacking order are managed |
 | Clean plate fails | Select a valid camera source, make sure OBS shows camera image and the scene is ready, then capture again |
 | Virtual camera off | In OBS choose the output/scene `SideTone Camera FX` once and start the virtual camera (or enable `autoStartVirtualCam`) |
@@ -206,7 +216,7 @@ settings form and again in the runtime/engine.
 | No sound in standalone mode | Check the binding, SideTone audio output and whether the action was blocked |
 | "SideTone not connected" in standalone mode | Is SideTone running the `feat/camera-fx-bridge` branch? Is `SIDETONE_DECK_BRIDGE` not `0`? Same data folder? Is `deck-bridge.json` present? |
 | Extension crash or stop mid-action | The overlay clears via dead-man timer and socket close; the camera stays visible. Re-enable/restart |
-| OBS password changed | Update the `obsPasswordFile` file or `SIDETONE_OBS_PASSWORD`, then save settings or toggle the extension off/on |
+| OBS password changed | Save it again in the Camera FX panel (Clear stored password also reconnects) or update `SIDETONE_OBS_PASSWORD`, then press Test or toggle the extension off/on |
 | Overlay port in use | Set `overlayPort` back to 0 or close the program that uses the port, then enable again |
 
 More: [TESTING.md](TESTING.md), [ACTIONS.md](ACTIONS.md), [SECURITY.md](SECURITY.md),

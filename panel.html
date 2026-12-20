@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SideTone Camera FX · Panel</title>
+  <style>
+    :root {
+      --ink-950: #070b0a;
+      --ink-900: #0c1210;
+      --ink-850: #111917;
+      --ink-800: #17211e;
+      --line: #26332e;
+      --line-strong: #3a4c45;
+      --text: #ece9df;
+      --text-dim: #a9b3ad;
+      --text-faint: #7d8a84;
+      --amber: #f2a43a;
+      --amber-strong: #ffbd63;
+      --amber-ink: #1b1204;
+      --amber-soft: #3a2a12;
+      --red: #e24b50;
+      --red-soft: #35161a;
+      --green: #7bd6ae;
+      --green-soft: #122b22;
+      --font-display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+      --radius: 3px;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--ink-950); color: var(--text); }
+    body { font-family: var(--font-body); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+    [hidden] { display: none !important; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: 0.5; }
+    :focus-visible { outline: 2px solid var(--amber-strong); outline-offset: 2px; }
+    .panel { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+    .panel-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
+    .eyebrow { margin: 0 0 2px; color: var(--amber); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+    .panel-title { margin: 0; font-family: var(--font-display); font-size: 22px; letter-spacing: 0.01em; }
+    .panel-lede { margin: 4px 0 0; color: var(--text-dim); max-width: 60ch; }
+    .head-side { display: flex; align-items: center; gap: 8px; }
+    .version { color: var(--text-faint); font-family: var(--font-mono); font-size: 12px; }
+    .status-pill { display: inline-flex; align-items: center; padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .status-pill[data-state="ready"] { color: var(--green); background: var(--green-soft); border-color: var(--green); }
+    .status-pill[data-state="error"] { color: #ffb1b3; background: var(--red-soft); border-color: var(--red); }
+    .status-pill[data-state="needs_setup"] { color: var(--amber-strong); background: var(--amber-soft); border-color: var(--amber); }
+    .card { background: var(--ink-900); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; }
+    .card-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .card h2 { margin: 0; font-family: var(--font-display); font-size: 15px; letter-spacing: 0.02em; }
+    .status-line { display: flex; gap: 8px; align-items: baseline; }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-faint); flex: none; }
+    .status-dot[data-state="ready"] { background: var(--green); }
+    .status-dot[data-state="error"] { background: var(--red); }
+    .status-dot[data-state="needs_setup"] { background: var(--amber); }
+    .status-message { margin: 0; color: var(--text); }
+    .error-box { border: 1px solid var(--red); background: var(--red-soft); border-radius: var(--radius); padding: 8px 10px; }
+    .error-box p { margin: 0; }
+    .error-title { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: #ffb1b3; }
+    .error-hint { color: var(--text-dim); margin-top: 2px !important; }
+    .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+    .status-item { background: var(--ink-850); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 9px; }
+    .status-item dt { color: var(--text-faint); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .status-item dd { margin: 2px 0 0; }
+    .is-ok { color: var(--green); }
+    .is-warn { color: var(--amber-strong); }
+    .is-bad { color: #ffb1b3; }
+    .field-label { display: block; font-weight: 600; margin-bottom: 4px; }
+    .copy-row { display: flex; gap: 8px; }
+    input[type="text"], input[type="password"] {
+      min-width: 0; flex: 1 1 auto; background: var(--ink-950); border: 1px solid var(--line-strong);
+      border-radius: var(--radius); padding: 7px 9px;
+    }
+    input[type="text"]:read-only { color: var(--text-dim); }
+    .mono { font-family: var(--font-mono); font-size: 12px; }
+    .field-hint { margin: 0; color: var(--text-faint); font-size: 12px; }
+    .btn { border: 1px solid var(--line-strong); background: var(--ink-800); border-radius: var(--radius); padding: 7px 11px; white-space: nowrap; }
+    .btn:hover:not(:disabled) { border-color: var(--amber); }
+    .btn-primary { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); font-weight: 700; }
+    .btn-quiet { background: transparent; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .password-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .password-row input { flex: 1 1 220px; }
+    .password-state { margin: 0; color: var(--text-dim); }
+    .password-state strong { color: var(--text); }
+    .notice { margin: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--ink-850); color: var(--text-dim); }
+    .notice[data-kind="ok"] { border-color: var(--green); color: var(--green); }
+    .notice[data-kind="error"] { border-color: var(--red); color: #ffb1b3; }
+  </style>
+</head>
+<body>
+  <main class="panel" id="panel">
+    <header class="panel-head">
+      <div>
+        <p class="eyebrow">SideTone extension</p>
+        <h1 class="panel-title">SideTone Camera FX</h1>
+        <p class="panel-lede">Live status, overlay URL, a quick test and the OBS password for this extension. Settings and per-sound choices live in the forms above.</p>
+      </div>
+      <div class="head-side">
+        <span class="version" id="panel-version">v0.4.0</span>
+        <span class="status-pill" id="status-pill" data-state="off">Off</span>
+      </div>
+    </header>
+
+    <p class="notice" id="notice" role="status" aria-live="polite">Connecting to Camera FX…</p>
+
+    <section class="card" aria-labelledby="status-title">
+      <div class="card-head">
+        <h2 id="status-title">Status</h2>
+        <button type="button" class="btn btn-quiet" id="btn-refresh">Refresh</button>
+      </div>
+      <div class="status-line">
+        <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+        <p class="status-message" id="status-message">Waiting for the extension…</p>
+      </div>
+      <div class="error-box" id="error-box" hidden>
+        <p class="error-title" id="error-code">ERROR</p>
+        <p id="error-message"></p>
+        <p class="error-hint" id="error-hint"></p>
+      </div>
+      <dl class="status-grid">
+        <div class="status-item"><dt>OBS</dt><dd id="obs-status">Unknown</dd></div>
+        <div class="status-item"><dt>Overlay</dt><dd id="overlay-status">Unknown</dd></div>
+        <div class="status-item"><dt>Last latency</dt><dd id="latency-status">—</dd></div>
+      </dl>
+      <div>
+        <label class="field-label" for="overlay-url">Overlay URL for the OBS Browser Source</label>
+        <div class="copy-row">
+          <input type="text" id="overlay-url" class="mono" readonly placeholder="Not started yet">
+          <button type="button" class="btn" id="btn-copy-url">Copy</button>
+        </div>
+        <p class="field-hint">Put this URL in the Browser Source on the scene SideTone Camera FX. The token changes on every start.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="actions-title">
+      <div class="card-head">
+        <h2 id="actions-title">Actions</h2>
+        <span class="field-hint" id="test-action-label"></span>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="btn-test">Test action</button>
+        <button type="button" class="btn" id="btn-clean-plate">Capture clean plate</button>
+      </div>
+      <p class="field-hint">The Test action uses the Test button action from the settings. The host Test button above can send a chosen sound choice as well.</p>
+    </section>
+
+    <section class="card" aria-labelledby="password-title">
+      <div class="card-head">
+        <h2 id="password-title">OBS password</h2>
+      </div>
+      <p class="password-state" id="password-state">OBS password: <strong>Not set</strong></p>
+      <div class="password-row">
+        <input type="password" id="obs-password" autocomplete="off" spellcheck="false" placeholder="Enter the OBS WebSocket password" aria-label="OBS WebSocket password">
+        <button type="button" class="btn btn-primary" id="btn-save-password">Save password</button>
+        <button type="button" class="btn btn-quiet" id="btn-clear-password">Clear stored password</button>
+      </div>
+      <p class="field-hint">The password is sent to Camera FX and stored encrypted in SideTone's host secret store. It is never shown again and never goes into settings, logs or the overlay. Without a stored password, Camera FX uses the SIDETONE_OBS_PASSWORD environment variable.</p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+      var els = {};
+      var state = { hasState: false, busy: false };
+      var timer = null;
+
+      function send(type, payload) {
+        var message = { type: type };
+        if (payload !== undefined) message.payload = payload;
+        try {
+          if (window.parent && window.parent !== window) window.parent.postMessage(message, '*');
+        } catch (_error) {
+          showNotice('Could not reach SideTone.', 'error');
+        }
+      }
+
+      function showNotice(message, kind) {
+        if (!els.notice) return;
+        els.notice.textContent = message;
+        els.notice.dataset.kind = kind || 'info';
+      }
+
+      function statusLabel(value) {
+        if (value === 'ready') return 'Ready';
+        if (value === 'needs_setup') return 'Needs setup';
+        if (value === 'error') return 'Error';
+        return 'Off';
+      }
+
+      function errorHint(code) {
+        if (code === 'OBS_NOT_CONNECTED') return 'Start OBS and enable its WebSocket server on port 4455, then try again.';
+        if (code === 'OBS_AUTH_FAILED') return 'Check the OBS WebSocket password and save it here again.';
+        if (code === 'OVERLAY_PORT_IN_USE') return 'Pick another overlay port in the settings or close the program using this port.';
+        if (code === 'INVALID_CONFIG') return 'Check the settings form and save again.';
+        if (code === 'ASSET_MISSING') return 'Capture a clean plate or check the extension files.';
+        return 'Fix the problem and try again.';
+      }
+
+      function formatLatency(value) {
+        return typeof value === 'number' && value >= 0 ? Math.round(value) + ' ms' : '—';
+      }
+
+      function setButtonsDisabled(disabled) {
+        ['btn-test', 'btn-clean-plate', 'btn-save-password', 'btn-clear-password'].forEach(function (id) {
+          if (els[id]) els[id].disabled = disabled;
+        });
+      }
+
+      function renderState(payload) {
+        state.hasState = true;
+        if (timer) { clearTimeout(timer); timer = null; }
+        setButtonsDisabled(false);
+        if (!payload || typeof payload !== 'object') return;
+        var status = payload.status && typeof payload.status === 'object' ? payload.status : {};
+        var stateName = status.state === 'ready' || status.state === 'needs_setup' || status.state === 'error' ? status.state : 'off';
+        if (typeof payload.version === 'string' && payload.version) els.version.textContent = 'v' + payload.version;
+        els.pill.textContent = statusLabel(stateName);
+        els.pill.dataset.state = stateName;
+        els.dot.dataset.state = stateName;
+        els.statusMessage.textContent = typeof status.message === 'string' && status.message ? status.message : 'No status received.';
+
+        var code = typeof status.code === 'string' ? status.code : '';
+        var isError = stateName === 'error';
+        els.errorBox.hidden = !isError;
+        if (isError) {
+          els.errorCode.textContent = code || 'ERROR';
+          els.errorMessage.textContent = status.message || 'Camera FX reported an error.';
+          els.errorHint.textContent = errorHint(code);
+        }
+
+        var detail = status.detail && typeof status.detail === 'object' ? status.detail : {};
+        var obs = detail.obs && typeof detail.obs === 'object' ? detail.obs : null;
+        var obsText = 'Unknown';
+        var obsClass = '';
+        if (obs && typeof obs.status === 'string') {
+          if (obs.status === 'connected') {
+            obsText = obs.obsVersion ? 'Connected (OBS ' + obs.obsVersion + ')' : 'Connected';
+            obsClass = 'is-ok';
+          } else if (obs.status === 'connecting') {
+            obsText = 'Connecting…';
+            obsClass = 'is-warn';
+          } else if (obs.status === 'error') {
+            obsText = code === 'OBS_AUTH_FAILED' ? 'Wrong password' : 'Connection error';
+            obsClass = 'is-bad';
+          } else {
+            obsText = 'Not connected';
+            obsClass = 'is-warn';
+          }
+        } else if (code === 'OBS_AUTH_FAILED') {
+          obsText = 'Wrong password'; obsClass = 'is-bad';
+        } else if (code === 'OBS_NOT_CONNECTED') {
+          obsText = 'Not connected'; obsClass = 'is-warn';
+        }
+        els.obsStatus.textContent = obsText;
+        els.obsStatus.className = obsClass;
+
+        var overlay = detail.overlay && typeof detail.overlay === 'object' ? detail.overlay : null;
+        var url = typeof payload.overlayUrl === 'string' ? payload.overlayUrl : (overlay && typeof overlay.url === 'string' ? overlay.url : '');
+        els.overlayUrl.value = url;
+        els.copyUrl.disabled = !url;
+        var overlayText = 'Unknown';
+        var overlayClass = '';
+        if (overlay) {
+          if (overlay.ready) {
+            var clients = Number(overlay.clients) || 1;
+            overlayText = 'Active (' + clients + ' ' + (clients === 1 ? 'client' : 'clients') + ')';
+            overlayClass = 'is-ok';
+          } else {
+            overlayText = 'No Browser Source connected';
+            overlayClass = 'is-warn';
+          }
+        } else if (url) {
+          overlayText = 'URL known, status unknown';
+          overlayClass = 'is-warn';
+        }
+        els.overlayStatus.textContent = overlayText;
+        els.overlayStatus.className = overlayClass;
+        els.latencyStatus.textContent = formatLatency(detail.latencyMs);
+
+        var hasPassword = payload.hasPassword === true;
+        els.passwordState.textContent = '';
+        els.passwordState.append('OBS password: ');
+        var strong = document.createElement('strong');
+        strong.textContent = hasPassword ? 'Stored' : 'Not set';
+        els.passwordState.append(strong);
+        els.testActionLabel.textContent = typeof payload.testAction === 'string' ? 'Configured action: ' + payload.testAction : '';
+
+        if (stateName === 'ready') showNotice('Camera FX is ready.', 'ok');
+        else if (stateName === 'error') showNotice(status.message || 'Camera FX reported an error.', 'error');
+        else if (stateName === 'off') showNotice('Camera FX is off. Turn it on in SideTone to use this panel.', 'info');
+        else showNotice('Camera FX needs setup before the panel can control it.', 'info');
+      }
+
+      function onMessage(event) {
+        var data = event && event.data;
+        if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
+        if (data.type === 'state') renderState(data.payload);
+        else if (data.type === 'notice') {
+          var payload = data.payload && typeof data.payload === 'object' ? data.payload : {};
+          showNotice(typeof payload.message === 'string' ? payload.message : '', payload.kind || 'info');
+        }
+      }
+
+      function copyOverlayUrl() {
+        var value = els.overlayUrl.value;
+        if (!value) { showNotice('No overlay URL available yet.', 'info'); return; }
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(value).then(function () {
+            showNotice('Overlay URL copied.', 'ok');
+          }).catch(function () { fallbackCopy(value); });
+          return;
+        }
+        fallbackCopy(value);
+      }
+
+      function fallbackCopy(value) {
+        try {
+          els.overlayUrl.focus();
+          els.overlayUrl.select();
+          var ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+          showNotice(ok ? 'Overlay URL copied.' : 'Copy failed. Select the URL and copy it manually.', ok ? 'ok' : 'error');
+        } catch (_error) {
+          showNotice('Copy failed. Select the URL and copy it manually.', 'error');
+        }
+      }
+
+      function mount() {
+        ['panel-version', 'status-pill', 'status-dot', 'status-message', 'error-box', 'error-code',
+          'error-message', 'error-hint', 'obs-status', 'overlay-status', 'latency-status', 'overlay-url',
+          'btn-copy-url', 'btn-refresh', 'btn-test', 'btn-clean-plate', 'test-action-label', 'password-state',
+          'obs-password', 'btn-save-password', 'btn-clear-password', 'notice'].forEach(function (id) {
+          els[id] = document.getElementById(id);
+        });
+        els.version = els['panel-version'];
+        els.pill = els['status-pill'];
+        els.dot = els['status-dot'];
+        els.statusMessage = els['status-message'];
+        els.errorBox = els['error-box'];
+        els.errorCode = els['error-code'];
+        els.errorMessage = els['error-message'];
+        els.errorHint = els['error-hint'];
+        els.obsStatus = els['obs-status'];
+        els.overlayStatus = els['overlay-status'];
+        els.latencyStatus = els['latency-status'];
+        els.overlayUrl = els['overlay-url'];
+        els.copyUrl = els['btn-copy-url'];
+        els.refresh = els['btn-refresh'];
+        els.test = els['btn-test'];
+        els.cleanPlate = els['btn-clean-plate'];
+        els.testActionLabel = els['test-action-label'];
+        els.passwordState = els['password-state'];
+        els.password = els['obs-password'];
+        els.savePassword = els['btn-save-password'];
+        els.clearPassword = els['btn-clear-password'];
+        els.notice = els['notice'];
+
+        setButtonsDisabled(true);
+        window.addEventListener('message', onMessage);
+        els.copyUrl.addEventListener('click', copyOverlayUrl);
+        els.refresh.addEventListener('click', function () { send('refresh'); });
+        els.test.addEventListener('click', function () {
+          showNotice('Testing the configured action…', 'info');
+          send('test', {});
+        });
+        els.cleanPlate.addEventListener('click', function () {
+          showNotice('Capturing a clean plate…', 'info');
+          send('captureCleanPlate');
+        });
+        els.savePassword.addEventListener('click', function () {
+          var password = els.password.value;
+          if (!password) { showNotice('Enter the OBS password first.', 'error'); return; }
+          els.password.value = '';
+          showNotice('Saving the OBS password…', 'info');
+          send('setObsPassword', { password: password });
+        });
+        els.clearPassword.addEventListener('click', function () {
+          showNotice('Removing the stored OBS password…', 'info');
+          send('clearObsPassword');
+        });
+
+        send('ready');
+        timer = setTimeout(function () {
+          if (state.hasState) return;
+          showNotice('The extension is off or not ready. Turn it on in SideTone to use this panel.', 'info');
+          els.statusMessage.textContent = 'Camera FX is not active.';
+          setButtonsDisabled(true);
+        }, 900);
+      }
+
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+      else mount();
+    })();
+  </script>
+</body>
+</html>
