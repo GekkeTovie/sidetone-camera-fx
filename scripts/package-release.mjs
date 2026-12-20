@@ -116,9 +116,13 @@ async function main() {
   fs.writeFileSync(path.join(staging, 'package.json'), `${JSON.stringify(runtimePkg, null, 2)}\n`);
   await bundleEntry(staging);
 
-  // Smoke-check that the bundle imports in plain Node and exposes activate().
+  // Smoke-check that the bundle imports in plain Node and exposes the SideTone
+  // host functions onEnable/onDisable/onSignal (plus activate for local runs).
   try {
     const mod = await import(`${pathToFileURL(path.join(staging, 'main.mjs')).href}?t=${Date.now()}`);
+    for (const name of ['onEnable', 'onDisable', 'onSignal']) {
+      if (typeof mod[name] !== 'function') throw new Error(`bundle does not export ${name}()`);
+    }
     const activate = typeof mod.activate === 'function' ? mod.activate : mod.default && mod.default.activate;
     if (typeof activate !== 'function') throw new Error('bundle does not export activate()');
   } catch (error) {

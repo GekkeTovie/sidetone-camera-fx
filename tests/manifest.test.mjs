@@ -74,8 +74,10 @@ test('root manifest is valid and uses the agreed names', () => {
   assert.equal(baseManifest.id, 'sidetone-camera-fx');
   assert.equal(baseManifest.entry, 'main.mjs');
   assert.equal(baseManifest.icon, 'icon.png');
-  assert.equal(baseManifest.panel, 'panel/panel.html');
+  assert.equal(baseManifest.panel, undefined);
+  assert.equal(baseManifest.name, 'Camera FX');
   assert.deepEqual(baseManifest.triggers, ['sound.play']);
+  assert.ok(baseManifest.soundSettings && baseManifest.soundSettings.type === 'object');
   assert.deepEqual(baseManifest.permissions.map((p) => p.name), ['obs', 'local-overlay']);
   assert.equal(baseManifest.sounds, 'any');
   assert.ok(fs.existsSync(path.join(ROOT, baseManifest.icon)), 'icon file exists');
@@ -91,30 +93,36 @@ test('manifest rejects missing or invalid identity fields', () => {
   expectInvalid(mutated((m) => delete m.description), 'description');
 });
 
-test('manifest rejects unsafe or missing entry, icon and panel paths', () => {
+test('manifest rejects unsafe or missing entry, icon and unknown fields', () => {
   expectInvalid(mutated((m) => { m.entry = '../escape.mjs'; }), 'entry');
   expectInvalid(mutated((m) => { m.entry = 'C:/tmp/main.mjs'; }), 'entry');
   expectInvalid(mutated((m) => { m.entry = '/abs/main.mjs'; }), 'entry');
   expectInvalid(mutated((m) => delete m.icon), 'icon');
   expectInvalid(mutated((m) => { m.icon = 'assets\\icon.png'; }), 'icon');
-  expectInvalid(mutated((m) => { m.panel = '../panel.html'; }), 'panel');
+  // The real branch validator rejects every unknown manifest field, including panel.
+  expectInvalid(mutated((m) => { m.panel = 'panel/panel.html'; }), 'panel is not allowed');
+  expectInvalid(mutated((m) => { m['x-perSound'] = {}; }), 'x-perSound is not allowed');
   assert.equal(safePackagePath('overlay/engine.js'), true);
   assert.equal(safePackagePath('a/../b'), false);
 });
 
 test('manifest rejects bad permissions, triggers, sounds and settings', () => {
-  expectInvalid(mutated((m) => { m.permissions = []; }), 'permissions');
-  expectInvalid(mutated((m) => { m.permissions = ['obs']; }), 'permissions');
-  expectInvalid(mutated((m) => { m.permissions[0].name = 'network'; }), 'permissions[0].name');
+  expectInvalid(mutated((m) => { m.permissions = 'obs'; }), 'permissions');
+  expectInvalid(mutated((m) => { m.permissions = ['obs']; }), 'permissions[0]');
+  expectInvalid(mutated((m) => { m.permissions[0].name = 'camera'; }), 'permissions[0].name');
   expectInvalid(mutated((m) => { m.permissions[0].reason = ''; }), 'reason');
   expectInvalid(mutated((m) => { m.permissions[0].reason = 'two\nlines'; }), 'one line');
   expectInvalid(mutated((m) => { m.permissions.push({ name: 'obs', reason: 'again' }); }), 'duplicates');
-  expectInvalid(mutated((m) => { m.triggers = []; }), 'triggers');
+  expectInvalid(mutated((m) => { m.triggers = 'sound.play'; }), 'triggers');
   expectInvalid(mutated((m) => { m.triggers = ['sound.stop']; }), 'sound.stop');
+  expectInvalid(mutated((m) => { m.triggers = ['sound.play', 'sound.play']; }), 'used more than once');
   expectInvalid(mutated((m) => { m.sounds = 3; }), 'sounds');
   expectInvalid(mutated((m) => { m.settings = null; }), 'settings');
   expectInvalid(mutated((m) => { m.settings = { type: 'string', properties: {} }; }), 'settings');
   expectInvalid(mutated((m) => { m.settings.properties.obsUrl = 'ws://127.0.0.1:4455'; }), 'properties.obsUrl');
+  expectInvalid(mutated((m) => { m.soundSettings = { type: 'string' }; }), 'soundSettings');
+  // The branch allows an empty permission list for extensions that need no access.
+  assert.equal(validateManifest(mutated((m) => { m.permissions = []; })).ok, true);
 });
 
 test('settings schema describes every action and all flat settings fields', async () => {
@@ -125,18 +133,17 @@ test('settings schema describes every action and all flat settings fields', asyn
     actionIds = mod.ACTION_IDS;
   }
   const schema = baseManifest.settings;
-  assert.deepEqual(schema['x-perSound'].actionId.enum, actionIds);
-  assert.deepEqual(Object.keys(schema['x-actionOptions']).sort(), [...actionIds].sort());
-  for (const id of actionIds) {
-    const fields = schema['x-actionOptions'][id];
-    assert.ok(Array.isArray(fields) && fields.length > 0, `${id} has option fields`);
-    for (const field of fields) {
-      assert.equal(typeof field.key, 'string');
-      assert.ok(['number', 'text', 'box'].includes(field.type));
-      assert.ok(field.title && field.description);
-    }
+  assert.deepEqual(schema.properties.testAction.enum, actionIds);
+  const soundSchema = baseManifest.soundSettings;
+  assert.deepEqual(soundSchema.properties.action.enum, actionIds);
+  for (const [key, field] of Object.entries(soundSchema.properties)) {
+    assert.ok(field.title && field.description, `${key} has a title and description`);
+    assert.ok(['string', 'number', 'integer', 'boolean'].includes(field.type), `${key} has a supported type`);
   }
-  const expectedSettings = ['obsUrl', 'obsScene', 'cameraSource', 'overlayInputName', 'overlayWidth', 'overlayHeight', 'flashbangEnabled', 'flashMaxOpacity', 'flashPulses', 'flashCooldownMs', 'maxDurationMs', 'overlayOffsetMs', 'cleanPlateFile', 'autoStartVirtualCam', 'bossName'];
+  for (const key of ['durationMs', 'flashOpacity', 'flashPulses', 'hideSeconds', 'bossName', 'censoredBox.x', 'censoredBox.y', 'censoredBox.w', 'censoredBox.h']) {
+    assert.ok(soundSchema.properties[key], `soundSettings has ${key}`);
+  }
+  const expectedSettings = ['obsUrl', 'obsScene', 'cameraSource', 'overlayInputName', 'overlayWidth', 'overlayHeight', 'overlayPort', 'flashbangEnabled', 'flashMaxOpacity', 'flashPulses', 'flashCooldownMs', 'maxDurationMs', 'overlayOffsetMs', 'cleanPlateFile', 'autoStartVirtualCam', 'bossName', 'testAction'];
   assert.deepEqual(Object.keys(schema.properties).sort(), [...expectedSettings].sort());
   const flash = schema.properties.flashMaxOpacity;
   assert.equal(flash.maximum, 0.65);
@@ -173,7 +180,6 @@ test('verifyPackage accepts a matching zip and rejects bad hashes, versions and 
       [MANIFEST_FILE]: JSON.stringify(baseManifest),
       'main.mjs': 'export async function activate() { return {}; }\n',
       'icon.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
-      'panel/panel.html': '<!doctype html><title>panel</title>',
       'overlay/overlay.html': '<!doctype html><title>overlay</title>',
     };
     const zip = makeZip(dir, entries);
@@ -184,11 +190,11 @@ test('verifyPackage accepts a matching zip and rejects bad hashes, versions and 
     assert.equal(ok.ok, true);
     assert.equal(ok.manifest.id, 'sidetone-camera-fx');
     assert.equal(ok.sha256, hash);
-    assert.match(summarizeVerification(ok), /^OK sidetone-camera-fx@0\.1\.0 sha256=/);
+    assert.match(summarizeVerification(ok), new RegExp(`^OK sidetone-camera-fx@${baseManifest.version.replace(/\./g, '\\.')} sha256=`));
 
     assert.equal(verifyPackage(zip, { index, expectedSha256: 'b'.repeat(64) }).ok, false);
     assert.equal(verifyPackage(zip, { index: fixtureIndex('b'.repeat(64)) }).ok, false);
-    assert.equal(verifyPackage(zip, { expectedVersion: '0.2.0' }).ok, false);
+    assert.equal(verifyPackage(zip, { expectedVersion: '9.9.9' }).ok, false);
     assert.equal(verifyPackage(zip, { index: { ...index, extensions: [] } }).ok, false);
 
     const noManifest = makeZip(dir, { 'main.mjs': entries['main.mjs'] });

@@ -11,10 +11,23 @@ import AdmZip from 'adm-zip';
 
 export const MANIFEST_FILE = 'sidetone-extension.json';
 export const INDEX_FILE = 'index.json';
-export const ALLOWED_PERMISSIONS = ['obs', 'local-overlay'];
+export const ALLOWED_PERMISSIONS = ['obs', 'local-overlay', 'network'];
 export const ALLOWED_TRIGGERS = ['sound.play'];
+export const ALLOWED_MANIFEST_KEYS = [
+  'id',
+  'name',
+  'version',
+  'description',
+  'icon',
+  'entry',
+  'permissions',
+  'triggers',
+  'sounds',
+  'settings',
+  'soundSettings',
+];
 
-const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 
@@ -38,22 +51,38 @@ export function validateManifest(input) {
   if (!isRecord(input)) return { ok: false, errors: ['manifest must be a JSON object'] };
   const m = input;
 
-  if (typeof m.id !== 'string' || !ID_RE.test(m.id)) errors.push('id must match ^[a-z0-9][a-z0-9-]*$');
-  if (typeof m.name !== 'string' || !m.name.trim()) errors.push('name must be a non-empty string');
-  if (typeof m.version !== 'string' || !SEMVER_RE.test(m.version)) errors.push('version must be semver (x.y.z)');
-  if (typeof m.description !== 'string' || !m.description.trim()) errors.push('description must be a non-empty string');
-  if (!safePackagePath(m.icon)) errors.push('icon must be a safe relative path inside the package');
-  if (!safePackagePath(m.entry)) errors.push('entry must be a safe relative path inside the package');
-  if (m.panel !== undefined && !safePackagePath(m.panel)) errors.push('panel must be a safe relative path inside the package');
+  for (const key of Object.keys(m)) {
+    if (!ALLOWED_MANIFEST_KEYS.includes(key)) errors.push(`${key} is not allowed in the manifest`);
+  }
 
-  if (!Array.isArray(m.permissions) || m.permissions.length === 0) {
-    errors.push('permissions must be a non-empty array');
+  if (typeof m.id !== 'string' || m.id.length > 64 || !ID_RE.test(m.id)) {
+    errors.push('id must be lowercase letters and digits with single hyphens (at most 64 characters)');
+  }
+  if (typeof m.name !== 'string' || !m.name.trim() || m.name.length > 80) {
+    errors.push('name must be a non-empty string of at most 80 characters');
+  }
+  if (typeof m.version !== 'string' || !SEMVER_RE.test(m.version)) errors.push('version must be semver (x.y.z)');
+  if (typeof m.description !== 'string' || !m.description.trim() || m.description.length > 500) {
+    errors.push('description must be a non-empty string of at most 500 characters');
+  }
+  if (!safePackagePath(m.icon) || !m.icon.toLowerCase().endsWith('.png')) {
+    errors.push('icon must be a safe relative path to a .png file inside the package');
+  }
+  if (!safePackagePath(m.entry) || !/\.(mjs|js)$/i.test(m.entry)) {
+    errors.push('entry must be a safe relative path to a .mjs or .js file inside the package');
+  }
+
+  if (!Array.isArray(m.permissions)) {
+    errors.push('permissions must be a list');
   } else {
     const seen = new Set();
     m.permissions.forEach((perm, index) => {
       if (!isRecord(perm)) {
         errors.push(`permissions[${index}] must be an object with name and reason`);
         return;
+      }
+      for (const key of Object.keys(perm)) {
+        if (key !== 'name' && key !== 'reason') errors.push(`permissions[${index}].${key} is not allowed`);
       }
       if (typeof perm.name !== 'string' || !ALLOWED_PERMISSIONS.includes(perm.name)) {
         errors.push(`permissions[${index}].name must be one of ${ALLOWED_PERMISSIONS.join(', ')}`);
@@ -62,22 +91,27 @@ export function validateManifest(input) {
       } else {
         seen.add(perm.name);
       }
-      if (typeof perm.reason !== 'string' || !perm.reason.trim()) {
-        errors.push(`permissions[${index}].reason must be a non-empty one-line explanation`);
+      if (typeof perm.reason !== 'string' || !perm.reason.trim() || perm.reason.length > 200) {
+        errors.push(`permissions[${index}].reason must be a non-empty explanation of at most 200 characters`);
       } else if (perm.reason.includes('\n')) {
         errors.push(`permissions[${index}].reason must be one line`);
       }
     });
   }
 
-  if (!Array.isArray(m.triggers) || m.triggers.length === 0) {
-    errors.push('triggers must be a non-empty array');
+  if (!Array.isArray(m.triggers)) {
+    errors.push('triggers must be a list');
   } else {
-    for (const trigger of m.triggers) {
+    const seen = new Set();
+    m.triggers.forEach((trigger, index) => {
       if (typeof trigger !== 'string' || !ALLOWED_TRIGGERS.includes(trigger)) {
-        errors.push(`trigger ${JSON.stringify(trigger)} is not supported (allowed: ${ALLOWED_TRIGGERS.join(', ')})`);
+        errors.push(`triggers[${index}] ${JSON.stringify(trigger)} is not supported (allowed: ${ALLOWED_TRIGGERS.join(', ')})`);
+      } else if (seen.has(trigger)) {
+        errors.push(`triggers[${index}] is used more than once`);
+      } else {
+        seen.add(trigger);
       }
-    }
+    });
   }
 
   if (m.sounds !== 'any' && !(Array.isArray(m.sounds) && m.sounds.every((s) => typeof s === 'string' && s))) {
@@ -91,6 +125,18 @@ export function validateManifest(input) {
     for (const [key, prop] of Object.entries(props)) {
       if (!isRecord(prop) || typeof prop.type !== 'string') {
         errors.push(`settings.properties.${key} must be a schema object with a type`);
+      }
+    }
+  }
+
+  if (m.soundSettings !== undefined) {
+    if (!isRecord(m.soundSettings) || m.soundSettings.type !== 'object' || !isRecord(m.soundSettings.properties)) {
+      errors.push('soundSettings must be a JSON Schema object with type "object" and properties');
+    } else {
+      for (const [key, prop] of Object.entries(m.soundSettings.properties)) {
+        if (!isRecord(prop) || typeof prop.type !== 'string') {
+          errors.push(`soundSettings.properties.${key} must be a schema object with a type`);
+        }
       }
     }
   }
@@ -183,7 +229,7 @@ export function verifyPackage(zipPath, opts = {}) {
   if (!manifestCheck.ok) errors.push(...manifestCheck.errors.map((e) => `manifest: ${e}`));
 
   if (manifest && typeof manifest === 'object') {
-    for (const key of ['entry', 'icon', 'panel']) {
+    for (const key of ['entry', 'icon']) {
       const rel = manifest[key];
       if (typeof rel === 'string' && safePackagePath(rel) && !byName.has(rel)) {
         errors.push(`manifest.${key} "${rel}" is missing from the package`);

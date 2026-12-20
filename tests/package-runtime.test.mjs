@@ -14,7 +14,8 @@ import AdmZip from 'adm-zip';
 import { WebSocket } from 'ws';
 import { startMockObs } from '../scripts/mock-obs.mjs';
 
-const ZIP_PATH = path.resolve('release/sidetone-camera-fx-0.1.0.zip');
+const packageManifest = JSON.parse(fs.readFileSync('sidetone-extension.json', 'utf8'));
+const ZIP_PATH = path.resolve('release', `${packageManifest.id}-${packageManifest.version}.zip`);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function waitFor(predicate, timeoutMs = 4000, label = 'condition', intervalMs = 15) {
@@ -87,7 +88,7 @@ function createMockShell({ dir, dataDir, settings, perSound, secrets = {}, permi
   };
 
   const context = {
-    extension: { id: 'sidetone-camera-fx', version: '0.1.0', dir, dataDir },
+    extension: { id: 'sidetone-camera-fx', version: packageManifest.version, dir, dataDir },
     shell: { version: 'package-runtime-test', platform: process.platform, userDataDir: dataDir },
     events: {
       on(event, handler) {

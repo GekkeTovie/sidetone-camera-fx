@@ -16,19 +16,20 @@ Manifest permissions are objects with a one-line reason:
 ]
 ```
 
-- SideTone shows both permissions to the user and lets them grant or refuse each.
-- If `obs` or `local-overlay` is refused (or the shell provides no permissions object),
-  the extension reports `needs_setup` with code `PERMISSION_DENIED`. It opens **no
-  port** and makes **no OBS connection**.
-- The extension owns its OBS connection and overlay server; SideTone does not proxy OBS
-  actions.
-- No permission gates are bypassed; the permission check runs before the overlay server
-  or OBS client is created.
+- SideTone (branch `extensions-infrastructure`) shows both permissions in plain words
+  with their reasons. The branch has no grant/refusal flow or permission query for
+  extensions yet, so Camera FX cannot check a grant on that branch. Permissions are
+  declared in the manifest; the extension owns its OBS connection and overlay server.
+- In the older shell simulation (`activate(context)` + `shell-adapter.ts`), a missing
+  or refused permission gives `needs_setup` / `PERMISSION_DENIED`: no port and no OBS
+  connection. See [FEEDBACK-FOR-DOLFIJN004.md](FEEDBACK-FOR-DOLFIJN004.md) for the
+  requested permission query / `needs_setup` flow.
 
 ## Network and access
 
 - **Localhost only.** The overlay HTTP + WebSocket server listens only on `127.0.0.1`
-  on a random free port. No LAN or internet listener.
+  on a random free port (`overlayPort` default 0). No LAN or internet listener. Setting
+  a fixed port stays local; a busy port is reported as `OVERLAY_PORT_IN_USE`.
 - **Session token.** Each activation generates a random 24-byte hex token. The overlay
   page, the WebSocket (`/ws`) and the clean-plate URL require it; a wrong or missing
   token gives HTTP 401/403 or is rejected. Static overlay files contain no secret and
@@ -48,11 +49,13 @@ Manifest permissions are objects with a one-line reason:
 - **WebSocket 5.x on localhost.** Default `ws://127.0.0.1:4455` (configurable). The OBS
   password is used in the OBS SHA-256 challenge-response and never logged or written to
   settings files by the extension.
-- **Password storage.** In extension mode the password is read from the shell's local
-  secret store (`storage.getSecret('obsPassword')`) if available; it is never sent to
-  the overlay, panel or logs. In standalone companion mode Electron `safeStorage`
-  (DPAPI on Windows) stores it in a separate encrypted file; if unavailable it stays in
-  memory for the session only (`session-only`). The UI never reads the password back.
+- **Password storage.** The branch has no secret API yet. In contract mode the
+  password comes from the environment variable `SIDETONE_OBS_PASSWORD` at enable time
+  and is never written to settings, overlay, panel or logs. The older shell simulation
+  path reads `storage.getSecret('obsPassword')`. In standalone companion mode Electron
+  `safeStorage` (DPAPI on Windows) stores it in a separate encrypted file; if
+  unavailable it stays in memory for the session only (`session-only`). The UI never
+  reads the password back.
 - **Allowed OBS requests:** `GetVersion`, `GetVirtualCamStatus`, `StartVirtualCam`,
   `StopVirtualCam`, `GetSceneList`, `CreateScene`, `GetInputList`, `CreateInput`,
   `GetSceneItemList`, `GetSceneItemId`, `CreateSceneItem`, `SetSceneItemIndex`,
@@ -91,14 +94,15 @@ Manifest permissions are objects with a one-line reason:
   by extension id and sound id, separate from `library.json`. They never go into an
   exported soundpack or profile. Secrets stay local.
 - Disabling or removing the extension keeps the user's stored choices until the user
-  deletes the extension data.
+  deletes the extension data. In contract mode the extension data folder is
+  `<extension directory>/data` (clean plate under `data/assets`).
 - The local test harness and fallback `FileExtensionStorage` write the same layout under
   a temp/dev data folder and never touch `library.json`.
 
 ## Flash safety
 
 - Flashbang is opt-in and off by default, with a photosensitivity warning in the UI.
-- Hard limits, also enforced when loading hand-edited files or panel input: max 65%
+- Hard limits, also enforced when loading hand-edited files or settings-form input: max 65%
   white, max 2 pulses, at least 1200 ms cooldown, action duration capped at 15000 ms,
   hide time 2–8 s.
 - SideTone owns the audio volume; the extension never plays or amplifies sound.
@@ -107,7 +111,8 @@ Manifest permissions are objects with a one-line reason:
 
 - Before installing, the host checks the manifest (`sidetone-extension.json`), version
   and sha256 of the exact zip bytes against the index entry.
-- `node scripts/verify-package.mjs release/sidetone-camera-fx-0.1.0.zip --index index.json --version 0.1.0`
-  verifies the zip, manifest, icon/entry/panel presence, version/tag/asset and hash.
+- `node scripts/verify-package.mjs release/sidetone-camera-fx-0.2.0.zip --index index.json --version 0.2.0`
+  verifies the zip, strict branch manifest fields, icon/entry presence, version/tag/asset
+  and hash.
 - The repo is private; the public index entry (`extensions/index.json` in
   `Dolfijn004/Sidetone`) is only added after the repo and release are public.

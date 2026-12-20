@@ -1,0 +1,43 @@
+Sidetone branch: extensions-infrastructure @ 7b4171e
+Package: sidetone-camera-fx-0.2.0.zip sha256=b1478638f317db56f22e8cd0843a3d4a7fd435dd5f6eb5b866fc44b35f1c33dd
+Own test profile: C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-0va7q8\profile
+PASS branch test mode is active for an unpackaged app
+PASS local test mode index lists Camera FX from the fixture folder (2 entries)
+PASS invalid manifest (old panel field) is refused with INVALID_PACKAGE (INVALID_PACKAGE: The extension manifest for "sidetone-camera-fx-invalid" is invalid: panel is not allowed.)
+PASS invalid package left no install folder
+PASS Camera FX installs from the test index (status off)
+PASS installed manifest is valid under the branch validator
+PASS installed package holds entry, icon and overlay assets
+PASS settings form accepts the OBS URL
+PASS unreachable OBS fails enable with OBS_NOT_CONNECTED message and toggle off (LOAD_FAILED: Extension "sidetone-camera-fx" failed to enable: OBS_NOT_CONNECTED: OBS is not connected. Start OBS and enable the WebSocket server on port 4455.)
+PASS stored record keeps the error and is off
+PASS settings form saves OBS URL, overlay size and Test action
+PASS Camera FX enables and becomes Ready with mock OBS (status ready)
+PASS OBS got a Browser Source with the local overlay URL above the camera (http://127.0.0.1:65273/overlay.html?token=eb6198f57fb70d05c7c2558df933b6f6a605da58d02398a0)
+PASS OBS scene has camera at index 0 and overlay on top (0:SideTone Camera, 1:SideTone Camera FX Overlay)
+PASS Test button (test signal, choice null) runs the configured Test action (cue=za-warudo)
+PASS Test action reached OBS (screenshot) and the overlay page (OBS requests: GetSourceScreenshot)
+PASS Test button keeps Camera FX ready and clears the previous last error
+PASS per-sound choice (soundSettings schema) saves for one sound ({"action":"you-died","durationMs":3000,"flashOpacity":0.65,"flashPulses":2,"hideSeconds":8,"bossName":"STREAM BOSS","censoredBox.x":0.3,"censoredBox.y":0.2,"censoredBox.w":0.4,"censoredBox.h":0.4})
+PASS invalid per-sound action is refused with INVALID_CONFIG
+PASS sound.play without a choice is delivered to the ready extension
+PASS sound without a choice runs no action (no overlay cue, no OBS request) (cues 1->1, OBS 0)
+PASS sound.play with a choice is delivered
+PASS chosen effect (you-died) runs on the overlay page (cue=you-died, duration=3000)
+PASS chosen effect reached OBS with a camera screenshot (OBS requests: GetSourceScreenshot)
+PASS choice came from extensions.json under the extension id and sound id
+PASS toggle off stops the extension and reports off (status off)
+PASS toggle off disables nothing in OBS and removes no source
+PASS toggle on again becomes Ready and recreates the overlay server (status ready)
+PASS new overlay URL after re-enable has a fresh token
+PASS busy overlay port fails with OVERLAY_PORT_IN_USE and turns the toggle off (LOAD_FAILED: Extension "sidetone-camera-fx" failed to enable: OVERLAY_PORT_IN_USE: The local overlay port is already in use. Close the other Camera FX instance and try again.)
+PASS missing clean plate fails enable with ASSET_MISSING (LOAD_FAILED: Extension "sidetone-camera-fx" failed to enable: ASSET_MISSING: The clean plate file "missing-plate.jpg" is missing.)
+PASS invalid settings are refused with INVALID_CONFIG
+PASS valid settings save again
+PASS enable after fixes becomes Ready
+PASS Test with OBS gone reports OBS_NOT_CONNECTED and keeps the extension on (LOAD_FAILED: Extension "sidetone-camera-fx" onSignal failed: OBS_NOT_CONNECTED: OBS is not connected.)
+PASS final toggle off reports off
+PASS no forbidden OBS requests were sent
+PASS signals used the contract source values
+
+Summary: 38 passed, 0 failed

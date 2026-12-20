@@ -23,7 +23,7 @@ import {
 } from '../core/config.js';
 
 export const EXTENSION_ID = 'sidetone-camera-fx';
-export const EXTENSION_VERSION = '0.1.0';
+export const EXTENSION_VERSION = '0.2.0';
 export const MIN_FLASH_OPACITY = 0.05;
 
 export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
@@ -33,6 +33,8 @@ export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
   overlayInputName: 'SideTone Camera FX Overlay',
   overlayWidth: 1280,
   overlayHeight: 720,
+  overlayPort: 0,
+  testAction: 'element-of-surprise',
   flashbangEnabled: false,
   flashMaxOpacity: FLASH_MAX_OPACITY,
   flashPulses: 2,
@@ -91,6 +93,8 @@ export function normalizeExtensionSettings(input: unknown): ExtensionSettings {
     overlayInputName: text(raw.overlayInputName, d.overlayInputName, 120),
     overlayWidth: intIn(raw.overlayWidth, d.overlayWidth, 320, 3840),
     overlayHeight: intIn(raw.overlayHeight, d.overlayHeight, 240, 2160),
+    overlayPort: intIn(raw.overlayPort, d.overlayPort, 0, 65535),
+    testAction: isActionId(raw.testAction) ? raw.testAction : d.testAction,
     flashbangEnabled: bool(raw.flashbangEnabled, d.flashbangEnabled),
     flashMaxOpacity: numberIn(raw.flashMaxOpacity, d.flashMaxOpacity, MIN_FLASH_OPACITY, FLASH_MAX_OPACITY),
     flashPulses: intIn(raw.flashPulses, d.flashPulses, 1, 2),
@@ -164,6 +168,21 @@ export function normalizePerSoundChoice(input: unknown): PerSoundChoice | null {
   if (!isActionId(raw.actionId)) return null;
   const options = normalizePerSoundOptions(raw.actionId, raw.options);
   return options ? { actionId: raw.actionId, options } : { actionId: raw.actionId };
+}
+
+/**
+ * Normalizes one per-sound choice from the real Sidetone contract (soundSettings
+ * schema): flat `{ action, durationMs, flashOpacity, ... }`. Falls back to the
+ * older `{ actionId, options }` shape so local/panel data keeps working.
+ */
+export function normalizeContractChoice(input: unknown): PerSoundChoice | null {
+  const raw = record(input);
+  if (typeof raw.action === 'string') {
+    if (!isActionId(raw.action)) return null;
+    const options = normalizePerSoundOptions(raw.action, raw);
+    return options ? { actionId: raw.action, options } : { actionId: raw.action };
+  }
+  return normalizePerSoundChoice(raw);
 }
 
 /** Normalizes the whole per-sound map (soundId -> choice). Invalid entries are dropped. */

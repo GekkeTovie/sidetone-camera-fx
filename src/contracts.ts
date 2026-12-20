@@ -379,6 +379,10 @@ export type ExtensionSettings = {
   overlayInputName: string;
   overlayWidth: number;
   overlayHeight: number;
+  /** Local overlay port. 0 picks a free port. */
+  overlayPort: number;
+  /** Action the SideTone Test button runs (the host sends the test signal with choice null). */
+  testAction: ActionId;
   /** Flashbang is opt-in (default false) with a photosensitivity warning. */
   flashbangEnabled: boolean;
   flashMaxOpacity: number;

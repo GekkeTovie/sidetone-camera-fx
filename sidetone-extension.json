@@ -1,7 +1,7 @@
 {
   "id": "sidetone-camera-fx",
-  "name": "SideTone Camera FX",
-  "version": "0.1.0",
+  "name": "Camera FX",
+  "version": "0.2.0",
   "description": "OBS camera effects triggered by sounds",
   "icon": "icon.png",
   "entry": "main.mjs",
@@ -19,11 +19,10 @@
     "sound.play"
   ],
   "sounds": "any",
-  "panel": "panel/panel.html",
   "settings": {
     "type": "object",
-    "title": "SideTone Camera FX settings",
-    "description": "Extension settings for OBS, the overlay and flash safety. Per-sound choices live in extensions.json under perSound.",
+    "title": "Camera FX settings",
+    "description": "Settings for OBS, the overlay, the Test button and flash safety. Per-sound choices live in the Per sound section.",
     "properties": {
       "obsUrl": {
         "type": "string",
@@ -34,14 +33,14 @@
       "obsScene": {
         "type": "string",
         "title": "OBS scene",
-        "description": "Dedicated scene for the camera and the overlay. The extension only manages this scene.",
+        "description": "Dedicated scene for the camera and the overlay. Camera FX only manages this scene.",
         "default": "SideTone Camera FX",
         "maxLength": 80
       },
       "cameraSource": {
         "type": "string",
         "title": "Camera source",
-        "description": "Existing OBS camera source. Leave empty and the extension picks the first camera source or creates one.",
+        "description": "Existing OBS camera source. Leave empty and Camera FX picks the first camera source or creates one.",
         "default": "",
         "maxLength": 120
       },
@@ -68,6 +67,15 @@
         "default": 720,
         "minimum": 240,
         "maximum": 2160,
+        "step": 1
+      },
+      "overlayPort": {
+        "type": "integer",
+        "title": "Overlay port",
+        "description": "Local port for the overlay server. 0 picks a free port. Use a fixed port only if another program must reach the overlay.",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 65535,
         "step": 1
       },
       "flashbangEnabled": {
@@ -101,8 +109,7 @@
         "default": 1200,
         "minimum": 1200,
         "maximum": 10000,
-        "step": 100,
-        "unit": "ms"
+        "step": 100
       },
       "maxDurationMs": {
         "type": "integer",
@@ -111,8 +118,7 @@
         "default": 15000,
         "minimum": 1000,
         "maximum": 15000,
-        "step": 100,
-        "unit": "ms"
+        "step": 100
       },
       "overlayOffsetMs": {
         "type": "integer",
@@ -121,8 +127,7 @@
         "default": 0,
         "minimum": -500,
         "maximum": 500,
-        "step": 10,
-        "unit": "ms"
+        "step": 10
       },
       "cleanPlateFile": {
         "type": "string",
@@ -143,14 +148,11 @@
         "description": "Name card for Boss Intro when a sound has no name of its own.",
         "default": "STREAM BOSS",
         "maxLength": 60
-      }
-    },
-    "additionalProperties": false,
-    "x-perSound": {
-      "actionId": {
+      },
+      "testAction": {
         "type": "string",
-        "title": "Camera action",
-        "description": "Choose which camera action fires when this sound plays. No choice means no effect.",
+        "title": "Test button action",
+        "description": "Action the Test button runs. SideTone sends the Test signal without a per-sound choice, so this setting picks the effect.",
         "enum": [
           "flashbang",
           "element-of-surprise",
@@ -168,297 +170,120 @@
           "shock-punch-in",
           "boss-intro",
           "togi-sunflower"
-        ]
+        ],
+        "default": "element-of-surprise"
       }
     },
-    "x-actionOptions": {
-      "flashbang": [
-        {
-          "key": "flashOpacity",
-          "type": "number",
-          "title": "Flash strength",
-          "description": "Whiteness of the flash for this sound. At most 0.65 (65%).",
-          "default": 0.65,
-          "min": 0.05,
-          "max": 0.65,
-          "step": 0.05
-        },
-        {
-          "key": "flashPulses",
-          "type": "number",
-          "title": "Flash pulses",
-          "description": "Number of pulses for this sound (1 or 2).",
-          "default": 2,
-          "min": 1,
-          "max": 2,
-          "step": 1
-        },
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 800,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "element-of-surprise": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 1500,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "naruto-disappear": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds. Requires a clean plate; without one a safe smoke fallback is used.",
-          "default": 2000,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "wood-log": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 2500,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "instant-transmission": [
-        {
-          "key": "hideSeconds",
-          "type": "number",
-          "title": "Hidden seconds",
-          "description": "How long the person stays hidden (2 to 8 seconds). Also sets the action duration.",
-          "default": 8,
-          "min": 2,
-          "max": 8,
-          "step": 1,
-          "unit": "s"
-        },
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Optional duration in milliseconds; hideSeconds sets the hidden part.",
-          "default": 10000,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "emergency-meeting": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 3500,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "za-warudo": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 5000,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "you-died": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 3000,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "fake-bsod": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 3000,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "rage-quit": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 2000,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "anime-power-up": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 2500,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "buffering": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 2500,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "censored": [
-        {
-          "key": "censoredBox.x",
-          "type": "number",
-          "title": "Censor box left (x)",
-          "description": "Left edge of the box as a fraction of the frame width (0 to 1).",
-          "default": 0.3,
-          "min": 0,
-          "max": 1,
-          "step": 0.01
-        },
-        {
-          "key": "censoredBox.y",
-          "type": "number",
-          "title": "Censor box top (y)",
-          "description": "Top edge of the box as a fraction of the frame height (0 to 1).",
-          "default": 0.2,
-          "min": 0,
-          "max": 1,
-          "step": 0.01
-        },
-        {
-          "key": "censoredBox.w",
-          "type": "number",
-          "title": "Censor box width",
-          "description": "Width of the box as a fraction of the frame width (0 to 1).",
-          "default": 0.4,
-          "min": 0.01,
-          "max": 1,
-          "step": 0.01
-        },
-        {
-          "key": "censoredBox.h",
-          "type": "number",
-          "title": "Censor box height",
-          "description": "Height of the box as a fraction of the frame height (0 to 1).",
-          "default": 0.4,
-          "min": 0.01,
-          "max": 1,
-          "step": 0.01
-        },
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 1800,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "shock-punch-in": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 1200,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "boss-intro": [
-        {
-          "key": "bossName",
-          "type": "text",
-          "title": "Boss name",
-          "description": "Name card for Boss Intro (at most 60 characters).",
-          "default": "STREAM BOSS",
-          "maxLength": 60
-        },
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds.",
-          "default": 3000,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ],
-      "togi-sunflower": [
-        {
-          "key": "durationMs",
-          "type": "number",
-          "title": "Duration",
-          "description": "Duration of the action in milliseconds. Use your own or license-free audio with this original placeholder.",
-          "default": 3000,
-          "min": 100,
-          "max": 15000,
-          "step": 50,
-          "unit": "ms"
-        }
-      ]
-    }
+    "additionalProperties": false
+  },
+  "soundSettings": {
+    "type": "object",
+    "title": "Camera effect for this sound",
+    "description": "Choose the camera effect for this sound. Use for this sound turns the effect on; without it the sound runs no effect.",
+    "properties": {
+      "action": {
+        "type": "string",
+        "title": "Camera action",
+        "description": "Which camera action fires when this sound plays.",
+        "enum": [
+          "flashbang",
+          "element-of-surprise",
+          "naruto-disappear",
+          "wood-log",
+          "instant-transmission",
+          "emergency-meeting",
+          "za-warudo",
+          "you-died",
+          "fake-bsod",
+          "rage-quit",
+          "anime-power-up",
+          "buffering",
+          "censored",
+          "shock-punch-in",
+          "boss-intro",
+          "togi-sunflower"
+        ],
+        "default": "element-of-surprise"
+      },
+      "durationMs": {
+        "type": "integer",
+        "title": "Duration",
+        "description": "Optional duration in milliseconds (100 to 15000). Leave empty to use the action default.",
+        "minimum": 100,
+        "maximum": 15000,
+        "step": 50
+      },
+      "flashOpacity": {
+        "type": "number",
+        "title": "Flash strength",
+        "description": "Whiteness of the flash for Flashbang. At most 0.65 (65%). Other actions ignore this.",
+        "default": 0.65,
+        "minimum": 0.05,
+        "maximum": 0.65,
+        "step": 0.05
+      },
+      "flashPulses": {
+        "type": "integer",
+        "title": "Flash pulses",
+        "description": "Number of pulses for Flashbang (1 or 2). Other actions ignore this.",
+        "default": 2,
+        "minimum": 1,
+        "maximum": 2,
+        "step": 1
+      },
+      "hideSeconds": {
+        "type": "integer",
+        "title": "Hidden seconds",
+        "description": "How long the person stays hidden for Instant Transmission (2 to 8 seconds). Other actions ignore this.",
+        "default": 8,
+        "minimum": 2,
+        "maximum": 8,
+        "step": 1
+      },
+      "bossName": {
+        "type": "string",
+        "title": "Boss name",
+        "description": "Name card for Boss Intro (at most 60 characters). Other actions ignore this.",
+        "default": "STREAM BOSS",
+        "maxLength": 60
+      },
+      "censoredBox.x": {
+        "type": "number",
+        "title": "Censor box left (x)",
+        "description": "Left edge of the box for Censored as a fraction of the frame width (0 to 1).",
+        "default": 0.3,
+        "minimum": 0,
+        "maximum": 1,
+        "step": 0.01
+      },
+      "censoredBox.y": {
+        "type": "number",
+        "title": "Censor box top (y)",
+        "description": "Top edge of the box for Censored as a fraction of the frame height (0 to 1).",
+        "default": 0.2,
+        "minimum": 0,
+        "maximum": 1,
+        "step": 0.01
+      },
+      "censoredBox.w": {
+        "type": "number",
+        "title": "Censor box width",
+        "description": "Width of the box for Censored as a fraction of the frame width (0 to 1).",
+        "default": 0.4,
+        "minimum": 0.01,
+        "maximum": 1,
+        "step": 0.01
+      },
+      "censoredBox.h": {
+        "type": "number",
+        "title": "Censor box height",
+        "description": "Height of the box for Censored as a fraction of the frame height (0 to 1).",
+        "default": 0.4,
+        "minimum": 0.01,
+        "maximum": 1,
+        "step": 0.01
+      }
+    },
+    "additionalProperties": false
   }
 }

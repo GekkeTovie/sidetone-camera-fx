@@ -1,6 +1,6 @@
 SideTone Camera FX local install/host simulation
 repo: C:\Users\TovieIT\PC Chats\sidetone-camera-fx
-PASS root index sha256 matches release zip bytes (f5029b32a9cbc00c0039f57de80d4f523bc491ca16f8ea6c71608bb190a04950)
+PASS root index sha256 matches release zip bytes (b1478638f317db56f22e8cd0843a3d4a7fd435dd5f6eb5b866fc44b35f1c33dd)
 PASS local test index camera-fx entry matches root index
 
 == Phase 1: test extension from local index ==
@@ -17,7 +17,7 @@ PASS disabled test extension receives no sound.play events
 PASS uninstall keeps per-sound choices and settings data
 PASS reinstall after uninstall keeps per-sound choices
 PASS re-enabled test extension receives events again
-PASS install with wrong sha256 is refused (hash mismatch for sidetone-test-echo: index 0000000000000000000000000000000000000000000000000000000000000000 != downloaded dea48920fe8cef13ef7115aeb2233fc60367b32aae2d5a98bf465af12f2a803b)
+PASS install with wrong sha256 is refused (hash mismatch for sidetone-test-echo: index 0000000000000000000000000000000000000000000000000000000000000000 != downloaded 489dbfe3aae88269d4383b5c57ccc5e34c18f15c453285e725f3c1fd706f326f)
 PASS install with missing entry/icon in package is refused (package rejected: manifest.entry "main.mjs" is missing from the package; manifest.icon "icon.png" is missing from the package)
 PASS refused permission shows needs_setup (test extension) (needs_setup/PERMISSION_DENIED)
 
@@ -31,7 +31,7 @@ PASS overlay page is served with the valid token (HTTP 200)
 PASS overlay page rejects a wrong token (HTTP 403)
 PASS sound.play for mapped sound starts the camera action (flashbang {"enabled":true,"flashOpacity":0.4,"flashPulses":1,"fallback":false,"maxDurationMs":15000,"overlayOffsetMs":0,"flashMaxOpacity":0.4,"flash":{"maxOpacity":0.4,"pulses":1},"cleanPlateVersion":0})
 PASS per-sound flash options reach the overlay within safety limits (opacity=0.4 pulses=1)
-PASS log records trigger -> visible latency in ms (latency=3ms)
+PASS log records trigger -> visible latency in ms (latency=4ms)
 PASS status detail carries the last latency
 PASS flat censoredBox keys from extensions.json reach overlay as nested box ({"x":0.1,"y":0.2,"w":0.3,"h":0.4})
 PASS unmapped sound does nothing (no cue, logged as ignored)

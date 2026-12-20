@@ -151,6 +151,7 @@ export class CameraFxExtensionRuntime {
     const engineOptions: CameraEngineOptions = {
       homeDir: this.shell.dataDir,
       overlayDir: this.overlayDir,
+      port: this.settings.overlayPort || 0,
       log: (line) => this.logRaw(line),
       configSource: 'memory',
       initialConfig: settingsToConfig(this.settings, this.perSound),

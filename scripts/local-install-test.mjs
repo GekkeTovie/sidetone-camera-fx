@@ -26,7 +26,8 @@ const DEV_DIR = path.join(ROOT, 'dev');
 const RELEASE_DIR = path.join(ROOT, 'release');
 const OUTPUT_FILE = path.join(DEV_DIR, 'local-install-test-output.txt');
 const CAMERA_ID = 'sidetone-camera-fx';
-const CAMERA_ZIP = path.join(RELEASE_DIR, 'sidetone-camera-fx-0.1.0.zip');
+const CAMERA_MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'sidetone-extension.json'), 'utf8'));
+const CAMERA_ZIP = path.join(RELEASE_DIR, `${CAMERA_MANIFEST.id}-${CAMERA_MANIFEST.version}.zip`);
 
 const outputLines = [];
 let passCount = 0;
@@ -242,7 +243,7 @@ class LocalHost {
       if (entry.asset !== `${manifest.id}-${manifest.version}.zip`) {
         errors.push(`index asset ${entry.asset} does not match ${manifest.id}-${manifest.version}.zip`);
       }
-      for (const key of ['entry', 'icon', 'panel']) {
+      for (const key of ['entry', 'icon']) {
         const rel = manifest[key];
         if (typeof rel === 'string' && rel && !files.has(rel)) {
           errors.push(`manifest.${key} "${rel}" is missing from the package`);

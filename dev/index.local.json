@@ -8,7 +8,7 @@
       "repo": "GekkeTovie/sidetone-test-echo",
       "releaseTag": "v0.1.0",
       "asset": "sidetone-test-echo-0.1.0.zip",
-      "sha256": "dea48920fe8cef13ef7115aeb2233fc60367b32aae2d5a98bf465af12f2a803b"
+      "sha256": "489dbfe3aae88269d4383b5c57ccc5e34c18f15c453285e725f3c1fd706f326f"
     },
     {
       "id": "sidetone-test-invalid",
@@ -17,16 +17,16 @@
       "repo": "GekkeTovie/sidetone-test-invalid",
       "releaseTag": "v0.1.0",
       "asset": "sidetone-test-invalid-0.1.0.zip",
-      "sha256": "466db9ced55ca9b6af028aa060d53f790dd8e26d24cc177a92a45d86e8fa9b5b"
+      "sha256": "25cabbdcbc52dda116bdfdaef8a092da604b62965991cbc6d5ac30e6238c738d"
     },
     {
       "id": "sidetone-camera-fx",
-      "name": "SideTone Camera FX",
+      "name": "Camera FX",
       "description": "OBS camera effects triggered by sounds",
       "repo": "GekkeTovie/sidetone-camera-fx",
-      "releaseTag": "v0.1.0",
-      "asset": "sidetone-camera-fx-0.1.0.zip",
-      "sha256": "f5029b32a9cbc00c0039f57de80d4f523bc491ca16f8ea6c71608bb190a04950"
+      "releaseTag": "v0.2.0",
+      "asset": "sidetone-camera-fx-0.2.0.zip",
+      "sha256": "b1478638f317db56f22e8cd0843a3d4a7fd435dd5f6eb5b866fc44b35f1c33dd"
     }
   ]
 }

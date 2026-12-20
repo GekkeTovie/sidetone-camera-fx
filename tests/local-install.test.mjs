@@ -7,11 +7,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-const zip = path.resolve('release', 'sidetone-camera-fx-0.1.0.zip');
+const manifest = JSON.parse(fs.readFileSync('sidetone-extension.json', 'utf8'));
+const zipName = `${manifest.id}-${manifest.version}.zip`;
+const zip = path.resolve('release', zipName);
 
 test('local test index: install, toggle, sound.play, test button, per-sound settings, error paths', { timeout: 60000 }, (t) => {
   if (!fs.existsSync(zip)) {
-    t.skip('release/sidetone-camera-fx-0.1.0.zip is missing; run npm run package:release first');
+    t.skip(`release/${zipName} is missing; run npm run package:release first`);
     return;
   }
   const result = spawnSync(process.execPath, ['scripts/local-install-test.mjs'], {

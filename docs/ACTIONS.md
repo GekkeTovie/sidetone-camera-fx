@@ -57,11 +57,15 @@ on the build PC).
   Camera FX only draws the effect for a mapped sound; in standalone mode SideTone's
   bridge gets `cue-result` (`blocked` drops the press, `unbound`/`unavailable` plays the
   sound normally).
-- **Per-sound options (extension mode):** stored in `extensions.json` under
-  `perSound[soundId].options` and defined by manifest `settings['x-actionOptions']`:
-  `durationMs` for every action; Flashbang `flashOpacity` (0.05–0.65) and `flashPulses`
-  (1–2); Instant Transmission `hideSeconds` (2–8); Boss Intro `bossName`; Censored
-  `censoredBox.x/y/w/h` (0–1, w/h > 0). Stored as nested `censoredBox`; flat
-  `censoredBox.*` keys from the panel are accepted and normalised.
+- **Per-sound options (extension mode):** in the real branch contract the per-sound
+  choice is a flat object from the manifest `soundSettings` schema:
+  `{ action, durationMs, flashOpacity, flashPulses, hideSeconds, bossName,
+  "censoredBox.x/y/w/h" }`. `action` picks one of the 16 actions; `durationMs` applies
+  to every action; Flashbang uses `flashOpacity` (0.05–0.65) and `flashPulses` (1–2);
+  Instant Transmission uses `hideSeconds` (2–8); Boss Intro uses `bossName`; Censored
+  uses `censoredBox.x/y/w/h` (0–1, w/h > 0). The runtime maps this to the engine's
+  `{ actionId, options }` shape and also accepts the older `{ actionId, options }`
+  shape from the local simulation and panel. Without a choice no action runs. The
+  Test button sends `choice: null` and runs the `testAction` setting.
 - **User files:** if you use your own clip or sound, you are responsible for its rights.
   Nothing copyrighted is shipped.

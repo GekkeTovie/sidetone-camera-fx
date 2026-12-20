@@ -2,8 +2,8 @@
 /**
  * CLI: verify a SideTone Camera FX release zip.
  *
- *   node scripts/verify-package.mjs release/sidetone-camera-fx-0.1.0.zip --index index.json
- *   node scripts/verify-package.mjs <zip> --sha256 <hash> --version 0.1.0
+ *   node scripts/verify-package.mjs release/sidetone-camera-fx-0.2.0.zip --index index.json
+ *   node scripts/verify-package.mjs <zip> --sha256 <hash> --version 0.2.0
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
