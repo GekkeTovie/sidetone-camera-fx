@@ -1,10 +1,11 @@
 {
   "id": "sidetone-camera-fx",
   "name": "Camera FX",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "OBS camera effects triggered by sounds, with bundled OBS Virtual Camera source, filter and installer",
   "icon": "icon.png",
   "entry": "main.mjs",
+  "panel": "panel.html",
   "permissions": [
     {
       "name": "obs",

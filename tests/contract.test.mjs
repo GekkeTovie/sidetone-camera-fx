@@ -149,7 +149,7 @@ function contractContext(dir, overrides = {}) {
     secrets,
     context: {
       id: 'sidetone-camera-fx',
-      version: '0.5.0',
+      version: '0.5.1',
       directory: dir,
       dataDirectory: path.join(dir, 'extension-data'),
       settings: overrides.settings ?? {},
@@ -237,7 +237,7 @@ test('contract host reads the OBS password from the host secret store and handle
     const readyState = posted.at(-1);
     assert.equal(readyState.type, 'state');
     assert.equal(readyState.payload.hasPassword, true);
-    assert.equal(readyState.payload.version, '0.5.0');
+    assert.equal(readyState.payload.version, '0.5.1');
     assert.match(readyState.payload.overlayUrl, /^http:\/\/127\.0\.0\.1:\d+\/overlay\.html\?token=/);
     assert.equal(readyState.payload.status.state, 'ready');
 
@@ -306,12 +306,12 @@ test('contract host runs a chosen test sound choice and the panel test action', 
   }
 });
 
-test('release manifest matches upstream extensions-infrastructure 1.2.0: no panel field, secrets and soundSettings schema', () => {
+test('release manifest declares the panel, secrets and soundSettings schema', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'sidetone-extension.json'), 'utf8'));
-  const allowed = ['id', 'name', 'version', 'description', 'icon', 'entry', 'permissions', 'triggers', 'sounds', 'settings', 'soundSettings', 'secrets'];
+  const allowed = ['id', 'name', 'version', 'description', 'icon', 'entry', 'panel', 'permissions', 'triggers', 'sounds', 'settings', 'soundSettings', 'secrets'];
   assert.deepEqual(Object.keys(manifest).filter((key) => !allowed.includes(key)), []);
   assert.equal(manifest.version, JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
-  assert.equal('panel' in manifest, false, 'panel is a fork-only field; upstream 1.2.0 rejects it');
+  assert.equal(manifest.panel, 'panel.html');
   assert.ok(Array.isArray(manifest.secrets) && manifest.secrets.some((secret) => secret.name === 'obs-password'));
   assert.equal(manifest.settings.properties.obsPasswordFile, undefined);
   assert.equal(manifest.soundSettings.type, 'object');

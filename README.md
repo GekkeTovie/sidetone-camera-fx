@@ -10,12 +10,12 @@ The same shared engine also runs as a standalone companion app (Electron) for th
 Dock via a dock bridge. Both modes use one engine (`src/engine/camera-engine.ts`), one
 set of 16 action definitions (`src/core/actions.ts`) and one overlay (`src/overlay/`).
 
-- **Version:** `0.5.0` (manifest, package, tag `v0.5.0`).
+- **Version:** `0.5.1` (manifest, package, tag `v0.5.1`).
 - **Repo:** `GekkeTovie/sidetone-camera-fx` (private for now; Dolfijn004 has access).
 - **Licence:** GPL-3.0-only (bundled OBS virtual camera module: GPL-2.0, libdshowcapture: LGPL-2.1).
 - **Target contract:** upstream `Dolfijn004/Sidetone` branch `extensions-infrastructure`
-  at `ff890bc` (v1.2.0). The default release manifest has **no `panel` field**; the
-  sandboxed panel is an optional fork variant and is used only when the host supports it.
+  at `ff890bc` (v1.2.0). From 0.5.1 the release manifest declares the sandboxed `panel`
+  and every release zip includes `panel.html`.
   PR #25 on `GekkeTovie/soundboard` (`feat/extensions-panel-secrets`) is rebased onto
   `ff890bc` and retargeted to `extensions-infrastructure`:
   https://github.com/Dolfijn004/Sidetone/pull/25.
@@ -33,7 +33,7 @@ set of 16 action definitions (`src/core/actions.ts`) and one overlay (`src/overl
 The branch contract is in `EXTENSIONS.md`; the summary for Camera FX is in
 [docs/SHELL-CONTRACT.md](docs/SHELL-CONTRACT.md).
 
-1. The host installs `sidetone-camera-fx-0.5.0.zip` from the index / GitHub Release,
+1. The host installs `sidetone-camera-fx-0.5.1.zip` from the index / GitHub Release,
    checks the manifest, version and sha256, and unpacks it under
    `extensions/sidetone-camera-fx/`. Upstream 1.2.0 validates the manifest without a
    `panel` field.
@@ -63,8 +63,8 @@ The branch contract is in `EXTENSIONS.md`; the summary for Camera FX is in
 6. Turning the extension off calls `onDisable()`. The OBS WebSocket closes, the overlay
    server stops, pending timers and overlay state are cleared, and the overlay page
    clears immediately.
-7. When the host supports the optional panel (the fork variant zip in `release/panel/`),
-   the detail view shows the sandboxed HTML panel from `panel.html` (iframe
+7. When the host supports the panel, the detail view shows the sandboxed HTML panel from
+   `panel.html` (iframe
    `sandbox="allow-scripts"`, strict CSP) with status, overlay URL, Test action, clean
    plate capture, OBS password set/clear and virtual camera status/install/uninstall.
    The panel talks to `onPanelMessage(message, { post, secrets, getSecret, setSecret,
@@ -91,7 +91,7 @@ Bindings in this mode live in `camera-effects.json` in the SideTone data folder.
 
 ```
 sidetone-extension.json     manifest (repo root and zip root)
-panel.html                  optional sandboxed host panel (panel variant zip, self-contained)
+panel.html                  sandboxed host panel (included in the release zip, self-contained)
 virtualcam/                 bundled OBS Virtual Camera source, DLLs, writer, setup helper
 icon.png                    extension icon (zip root)
 index.json                  prepared index entry (repo private; not in SideTone's index yet)
@@ -134,12 +134,12 @@ The branch manifest validator rejects unknown fields. Camera FX uses exactly the
 |---|---|
 | `id` | `sidetone-camera-fx` |
 | `name` | `Camera FX` |
-| `version` | `0.5.0` |
+| `version` | `0.5.1` |
 | `description` | `OBS camera effects triggered by sounds, with bundled OBS Virtual Camera source, filter and installer` |
 | `icon` | `icon.png` (repo root and zip root) |
 | `entry` | `main.mjs` (ESM bundle, only Node builtins + bundled `ws`; no `npm install` in the extension folder) |
 | `secrets` | `[{ "name": "obs-password", "title": "OBS WebSocket password", "description": "…" }]` (upstream 1.2.0 name rules: lowercase and hyphens only) |
-| `panel` | **not in the default manifest**; only in the optional fork variant zip as `panel.html` (self-contained HTML, max 512 KB) |
+| `panel` | `panel.html` (self-contained HTML, max 512 KB, included in every release zip) |
 | `permissions` | `[{ "name": "obs", "reason": "Connects to OBS to run the action you chose." }, { "name": "local-overlay", "reason": "Starts a local server for the overlay in OBS." }]` |
 | `triggers` | `["sound.play"]` |
 | `sounds` | `"any"` (the user maps any sound to any action) |
@@ -171,24 +171,21 @@ shape from local data.
 ## Release package and index
 
 `npm run package:release` bundles `main.mjs`, copies the manifest, `icon.png`,
-overlay assets, the complete `virtualcam/` folder (source, licences, DLLs, writer,
-setup helper and docs), README, LICENSE and a minimal `package.json` into
-`release/sidetone-camera-fx-0.5.0.zip`, writes
-`release/sidetone-camera-fx-0.5.0.zip.sha256` (`<sha256>  <filename>`) and updates
-`index.json` with the same sha256. The default zip root contains:
+`panel.html`, overlay assets, the complete `virtualcam/` folder (source, licences, DLLs,
+writer, setup helper and docs), README, LICENSE and a minimal `package.json` into
+`release/sidetone-camera-fx-0.5.1.zip`, writes
+`release/sidetone-camera-fx-0.5.1.zip.sha256` (`<sha256>  <filename>`) and updates
+`index.json` with the same sha256. The zip root contains:
 
 ```
 sidetone-extension.json
 main.mjs
+panel.html
 icon.png
 overlay/{overlay.html, overlay.js, overlay.css, engine.js}
 virtualcam/{bin,obs-studio,writer,setup,README.md,THIRD-PARTY-NOTICES.md,*.cmd}
 README.md, LICENSE, package.json
 ```
-
-`node scripts/package-release.mjs --panel` creates the optional fork variant in
-`release/panel/`: same zip plus `panel.html` and a manifest `panel` field. It
-does not update `index.json` (the default upstream manifest has no `panel`).
 
 Check the current hash (it changes whenever the zip is rebuilt after a source or doc
 change):
@@ -197,15 +194,14 @@ change):
 cd sidetone-camera-fx
 npm run build
 npm run package:release
-node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.0.zip --index index.json --version 0.5.0
-node scripts/verify-package.mjs release/panel/sidetone-camera-fx-0.5.0.zip --allow-panel
-sha256sum release/sidetone-camera-fx-0.5.0.zip
-cat release/sidetone-camera-fx-0.5.0.zip.sha256
+node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.1.zip --index index.json --version 0.5.1
+sha256sum release/sidetone-camera-fx-0.5.1.zip
+cat release/sidetone-camera-fx-0.5.1.zip.sha256
 cat index.json
 ```
 
 `index.json` in this repo is the prepared entry (`schemaVersion: 1`, `extensions[0]` with
-`repo`, `releaseTag: v0.5.0`, `asset`, `sha256`). Dolfijn's public index is
+`repo`, `releaseTag: v0.5.1`, `asset`, `sha256`). Dolfijn's public index is
 `extensions/index.json` in `Dolfijn004/Sidetone` on `main`. The branch `EXTENSIONS.md`
 says explicitly: do not add an entry for a private repository. Because this repo is
 private, no PR or entry is sent there yet. When the repo and release are public, the PR
@@ -276,7 +272,7 @@ dev flow only.
 
 ## Virtual camera (bundled, works without OBS Studio)
 
-Camera FX 0.5.0 ships OBS Studio 33.0.3's own `virtualcam-module` (GPL-2.0, x64 and
+Camera FX 0.5.1 ships OBS Studio 33.0.3's own `virtualcam-module` (GPL-2.0, x64 and
 x86) with complete source and licences, under `virtualcam/`. It registers as
 `OBS Virtual Camera` and uses the standard `OBSVirtualCamVideo` shared memory. See
 [docs/VIRTUALCAM.md](docs/VIRTUALCAM.md) and
@@ -428,5 +424,5 @@ release notes before publishing.
    and legal review of the GPL distribution remain before public release.
 3. Repo/release visibility: repo is private. When public, open the PR for
    `extensions/index.json` in `Dolfijn004/Sidetone` (not before). Releases `v0.2.0`,
-   `v0.3.0`, `v0.4.0` and (pending) `v0.5.0` are on this repo.
+   `v0.3.0`, `v0.4.0`, `v0.5.0` and `v0.5.1` are on this repo.
 4. Physical Stream Dock test for the standalone dock-bridge mode.

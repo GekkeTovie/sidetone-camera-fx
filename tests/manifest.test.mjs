@@ -74,7 +74,7 @@ test('root manifest is valid and uses the agreed names', () => {
   assert.equal(baseManifest.id, 'sidetone-camera-fx');
   assert.equal(baseManifest.entry, 'main.mjs');
   assert.equal(baseManifest.icon, 'icon.png');
-  assert.equal('panel' in baseManifest, false, 'default manifest omits panel for upstream 1.2.0');
+  assert.equal(baseManifest.panel, 'panel.html', 'release manifest declares the sandboxed panel');
   assert.equal(baseManifest.name, 'Camera FX');
   assert.deepEqual(baseManifest.secrets.map((secret) => secret.name), ['obs-password']);
   assert.equal(baseManifest.secrets[0].title.length > 0, true);
@@ -83,9 +83,8 @@ test('root manifest is valid and uses the agreed names', () => {
   assert.deepEqual(baseManifest.permissions.map((p) => p.name), ['obs', 'local-overlay']);
   assert.equal(baseManifest.sounds, 'any');
   assert.ok(fs.existsSync(path.join(ROOT, baseManifest.icon)), 'icon file exists');
-  // The optional fork panel stays in the repo for panel-capable hosts only.
   const panelFile = path.join(ROOT, 'panel.html');
-  assert.ok(fs.existsSync(panelFile), 'panel file exists for the fork variant');
+  assert.ok(fs.existsSync(panelFile), 'panel file exists');
   const panelHtml = fs.readFileSync(panelFile, 'utf8');
   assert.ok(Buffer.byteLength(panelHtml) <= 512 * 1024, 'panel is at most 512 KB');
   assert.ok(!/<script\b[^>]*\bsrc=/i.test(panelHtml), 'panel has no external script');
@@ -125,12 +124,10 @@ test('manifest rejects unsafe or missing entry, icon and unknown fields', () => 
   expectInvalid(mutated((m) => { m.entry = '/abs/main.mjs'; }), 'entry');
   expectInvalid(mutated((m) => delete m.icon), 'icon');
   expectInvalid(mutated((m) => { m.icon = 'assets\\icon.png'; }), 'icon');
-  // Upstream 1.2.0 rejects panel; the optional fork variant allows it explicitly.
-  expectInvalid(mutated((m) => { m.panel = 'panel.html'; }), 'panel is not allowed');
-  assert.equal(validateManifest(mutated((m) => { m.panel = 'panel.html'; }), { allowPanel: true }).ok, true);
-  assert.equal(validateManifest(mutated((m) => { m.panel = '../escape.html'; }), { allowPanel: true }).ok, false);
-  assert.equal(validateManifest(mutated((m) => { m.panel = 'C:/tmp/panel.html'; }), { allowPanel: true }).ok, false);
-  assert.equal(validateManifest(mutated((m) => { m.panel = 'panel.txt'; }), { allowPanel: true }).ok, false);
+  assert.equal(validateManifest(mutated((m) => { m.panel = 'panel.html'; })).ok, true);
+  assert.equal(validateManifest(mutated((m) => { m.panel = '../escape.html'; })).ok, false);
+  assert.equal(validateManifest(mutated((m) => { m.panel = 'C:/tmp/panel.html'; })).ok, false);
+  assert.equal(validateManifest(mutated((m) => { m.panel = 'panel.txt'; })).ok, false);
   // The real branch validator rejects unknown fields.
   expectInvalid(mutated((m) => { m['x-perSound'] = {}; }), 'x-perSound is not allowed');
   assert.equal(safePackagePath('overlay/engine.js'), true);
@@ -216,6 +213,7 @@ test('verifyPackage accepts a matching zip and rejects bad hashes, versions and 
       [MANIFEST_FILE]: JSON.stringify(baseManifest),
       'main.mjs': 'export async function activate() { return {}; }\n',
       'icon.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+      'panel.html': '<!doctype html><title>panel</title>',
       'overlay/overlay.html': '<!doctype html><title>overlay</title>',
     };
     const zip = makeZip(dir, entries);
@@ -260,10 +258,7 @@ test('verifyPackage accepts a matching zip and rejects bad hashes, versions and 
       'main.mjs': entries['main.mjs'],
       'icon.png': entries['icon.png'],
     });
-    const rejectedPanel = verifyPackage(missingPanel);
-    assert.equal(rejectedPanel.ok, false);
-    assert.ok(rejectedPanel.errors.some((e) => e.includes('panel is not allowed')));
-    const missingPanelResult = verifyPackage(missingPanel, { allowPanel: true });
+    const missingPanelResult = verifyPackage(missingPanel);
     assert.equal(missingPanelResult.ok, false);
     assert.ok(missingPanelResult.errors.some((e) => e.includes('panel') && e.includes('missing')));
     const panelOk = makeZip(dir, {
@@ -272,7 +267,7 @@ test('verifyPackage accepts a matching zip and rejects bad hashes, versions and 
       'icon.png': entries['icon.png'],
       'panel.html': '<!doctype html><title>panel</title>',
     });
-    assert.equal(verifyPackage(panelOk, { allowPanel: true }).ok, true);
+    assert.equal(verifyPackage(panelOk).ok, true);
 
     const broken = path.join(dir, 'broken.zip');
     fs.writeFileSync(broken, 'not a zip');

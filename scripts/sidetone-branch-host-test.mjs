@@ -35,7 +35,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUT_FILE = path.join(ROOT, 'dev', 'branch-host-test-output.txt');
 const BRANCH_DIR = process.env.SIDETONE_BRANCH_DIR || '';
 const CAMERA_MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'sidetone-extension.json'), 'utf8'));
-const RELEASE_ZIP = path.join(ROOT, 'release', 'panel', `${CAMERA_MANIFEST.id}-${CAMERA_MANIFEST.version}.zip`);
+const RELEASE_ZIP = path.join(ROOT, 'release', `${CAMERA_MANIFEST.id}-${CAMERA_MANIFEST.version}.zip`);
 
 const ALLOWED_SOURCES = new Set(['deck', 'hotkey', 'ui', 'preview']);
 const FORBIDDEN_OBS_REQUESTS = new Set([
@@ -248,7 +248,7 @@ async function main() {
     throw new Error('Set SIDETONE_BRANCH_DIR to a checkout of the Sidetone host branch.');
   }
   if (!fs.existsSync(RELEASE_ZIP)) {
-    throw new Error(`${RELEASE_ZIP} is missing; run node scripts/package-release.mjs --panel first.`);
+    throw new Error(`${RELEASE_ZIP} is missing; run npm run package:release first.`);
   }
 
   const branchCommit = execFileSync('git', ['-C', BRANCH_DIR, 'rev-parse', '--short', 'HEAD'], {

@@ -1,13 +1,12 @@
 # Installation and setup
 
 This guide covers the SideTone extension (main path), the bundled virtual camera, the
-optional OBS setup, and the standalone companion app. Camera FX 0.5.0 targets upstream
+optional OBS setup, and the standalone companion app. Camera FX 0.5.1 targets upstream
 `Dolfijn004/Sidetone` `extensions-infrastructure` @ `ff890bc` (v1.2.0): `onEnable(context)`
 with `context.secrets.get`, `onDisable()`, `onSignal(signal, { choice, test,
-secrets, ... })` and, when the host supports the panel variant, `onPanelMessage(message,
-{ post, secrets, getSecret, setSecret, deleteSecret, ... })`. The default manifest has
-no `panel` field; PR #25 on `GekkeTovie/soundboard` (`feat/extensions-panel-secrets` @
-`a4a2f46`, rebased onto `ff890bc`) adds the sandboxed panel and Test sound picker. See
+secrets, ... })` and, when the host supports the panel, `onPanelMessage(message,
+{ post, secrets, getSecret, setSecret, deleteSecret, ... })`. The release manifest and
+zip include the sandboxed panel (`panel.html`). See
 [VIRTUALCAM.md](VIRTUALCAM.md), [TESTING.md](TESTING.md) and
 [FEEDBACK-FOR-DOLFIJN004.md](FEEDBACK-FOR-DOLFIJN004.md).
 
@@ -32,14 +31,11 @@ npm install
 npm run build
 npm test
 npm run package:release
-node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.0.zip --index index.json --version 0.5.0
-node scripts/package-release.mjs --panel
-node scripts/verify-package.mjs release/panel/sidetone-camera-fx-0.5.0.zip --allow-panel
+node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.1.zip --index index.json --version 0.5.1
 ```
 
-`npm run package:release` writes `release/sidetone-camera-fx-0.5.0.zip`,
-`release/sidetone-camera-fx-0.5.0.zip.sha256` and updates the sha256 in root
-`index.json`. The optional panel variant goes to `release/panel/` and does not change
+`npm run package:release` writes `release/sidetone-camera-fx-0.5.1.zip`,
+`release/sidetone-camera-fx-0.5.1.zip.sha256` and updates the sha256 in root
 `index.json`.
 
 ### 2. Install in SideTone (upstream `extensions-infrastructure` or PR #25 branch)

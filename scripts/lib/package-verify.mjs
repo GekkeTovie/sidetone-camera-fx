@@ -20,6 +20,7 @@ export const ALLOWED_MANIFEST_KEYS = [
   'description',
   'icon',
   'entry',
+  'panel',
   'permissions',
   'triggers',
   'sounds',
@@ -28,9 +29,6 @@ export const ALLOWED_MANIFEST_KEYS = [
   'secrets',
 ];
 
-// The fork panel field is not part of upstream 1.2.0; only allow it for the
-// optional fork panel package.
-const PANEL_KEY = 'panel';
 const SECRET_NAME_RE = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -56,7 +54,7 @@ export function validateManifest(input, opts = {}) {
   const errors = [];
   if (!isRecord(input)) return { ok: false, errors: ['manifest must be a JSON object'] };
   const m = input;
-  const allowedKeys = opts.allowPanel ? [...ALLOWED_MANIFEST_KEYS, PANEL_KEY] : ALLOWED_MANIFEST_KEYS;
+  const allowedKeys = ALLOWED_MANIFEST_KEYS;
 
   for (const key of Object.keys(m)) {
     if (!allowedKeys.includes(key)) errors.push(`${key} is not allowed in the manifest`);
@@ -78,7 +76,7 @@ export function validateManifest(input, opts = {}) {
   if (!safePackagePath(m.entry) || !/\.(mjs|js)$/i.test(m.entry)) {
     errors.push('entry must be a safe relative path to a .mjs or .js file inside the package');
   }
-  if (opts.allowPanel && m.panel !== undefined && (!safePackagePath(m.panel) || !/\.html$/i.test(m.panel))) {
+  if (m.panel !== undefined && (!safePackagePath(m.panel) || !/\.html$/i.test(m.panel))) {
     errors.push('panel must be a safe relative path to an .html file inside the package');
   }
 
@@ -269,17 +267,17 @@ export function verifyPackage(zipPath, opts = {}) {
     errors.push(`manifest is not valid JSON: ${error.message}`);
     return { ok: false, errors, manifest: null, sha256 };
   }
-  const manifestCheck = validateManifest(manifest, { allowPanel: opts.allowPanel === true });
+  const manifestCheck = validateManifest(manifest);
   if (!manifestCheck.ok) errors.push(...manifestCheck.errors.map((e) => `manifest: ${e}`));
 
   if (manifest && typeof manifest === 'object') {
-    for (const key of opts.allowPanel ? ['entry', 'icon', 'panel'] : ['entry', 'icon']) {
+    for (const key of ['entry', 'icon', 'panel']) {
       const rel = manifest[key];
       if (typeof rel === 'string' && safePackagePath(rel) && !byName.has(rel)) {
         errors.push(`manifest.${key} "${rel}" is missing from the package`);
       }
     }
-    if (opts.allowPanel && typeof manifest.panel === 'string' && byName.has(manifest.panel)) {
+    if (typeof manifest.panel === 'string' && byName.has(manifest.panel)) {
       const panelEntry = byName.get(manifest.panel);
       const size = panelEntry.header?.size ?? 0;
       if (size > 512 * 1024) errors.push(`manifest.panel "${manifest.panel}" is larger than 512 KB`);

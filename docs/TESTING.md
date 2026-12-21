@@ -6,10 +6,8 @@
 cd sidetone-camera-fx
 npm test                  # build + node --test tests/*.test.mjs
 npm run typecheck         # strict TypeScript, no emit
-npm run package:release   # bundle main.mjs, build release/sidetone-camera-fx-0.5.0.zip + .sha256, update index.json
-node scripts/package-release.mjs --panel   # optional fork panel variant in release/panel/
-node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.0.zip --index index.json --version 0.5.0
-node scripts/verify-package.mjs release/panel/sidetone-camera-fx-0.5.0.zip --allow-panel
+npm run package:release   # bundle main.mjs, build release/sidetone-camera-fx-0.5.1.zip + .sha256, update index.json
+node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.1.zip --index index.json --version 0.5.1
 node scripts/local-install-test.mjs        # older local shell simulation (53 checks)
 node scripts/sidetone-upstream-host-test.mjs   # real upstream extensions-infrastructure @ ff890bc (v1.2.0)
 SIDETONE_BRANCH_DIR="C:/Users/TovieIT/PC Chats/Sidetone" node scripts/sidetone-branch-host-test.mjs
