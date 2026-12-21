@@ -21,6 +21,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CameraHost } from './host/host.js';
+import { DirectVirtualCam } from './vcam/output.js';
+import { getVcamStatus, runVcamAction } from './vcam/setup.js';
 import {
   clearObsPassword,
   hasObsPassword,
@@ -35,6 +37,8 @@ import type {
   CameraFxConfig,
   HostSnapshot,
   PlayResult,
+  VcamState,
+  VcamStatus,
 } from './contracts.js';
 
 const APP_TITLE = 'SideTone Camera FX';
@@ -53,6 +57,12 @@ let tray: Tray | null = null;
 let host: CameraHost | null = null;
 let hostDataDir = '';
 let overlayUrl = '';
+let vcam: DirectVirtualCam | null = null;
+let vcamStatus: VcamStatus | null = null;
+let vcamLastError: string | null = null;
+const VCAM_WIDTH = 1280;
+const VCAM_HEIGHT = 720;
+const VCAM_FPS = 15;
 let quitting = false;
 let shutdownStarted = false;
 let shutdownDone = false;
@@ -107,6 +117,64 @@ function sendSnapshot(): void {
 function requireHost(): CameraHost {
   if (!host) throw new Error('The camera host is not running.');
   return host;
+}
+
+/**
+ * Electron reads app files from app.asar in a packaged build, but a native
+ * executable (setup/writer) must run from the unpacked folder next to it.
+ */
+function vcamRoot(): string {
+  const root = app.getAppPath();
+  return root.endsWith('.asar') ? `${root}.unpacked` : root;
+}
+
+function emptyVcamStatus(): VcamStatus {
+  return {
+    supported: process.platform === 'win32',
+    installed: false,
+    complete: false,
+    dll64: null,
+    dll32: null,
+    dll64Exists: false,
+    dll32Exists: false,
+    directShow64: false,
+    directShow32: false,
+    target: path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'SideTone Camera FX', 'virtualcam'),
+    admin: false,
+  };
+}
+
+function currentVcamState(): VcamState {
+  return {
+    status: vcamStatus ?? emptyVcamStatus(),
+    active: Boolean(vcam?.isActive),
+    frames: vcam?.frameCount ?? 0,
+    width: VCAM_WIDTH,
+    height: VCAM_HEIGHT,
+    fps: VCAM_FPS,
+    error: vcamLastError ?? vcam?.lastError ?? null,
+  };
+}
+
+async function refreshVcamState(): Promise<VcamState> {
+  vcamStatus = await getVcamStatus(vcamRoot());
+  return currentVcamState();
+}
+
+async function stopDirectVirtualCam(): Promise<void> {
+  const direct = vcam;
+  if (direct?.isActive) {
+    try {
+      await direct.stop();
+    } catch (error) {
+      logLine(`[vcam] stop failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  try {
+    host?.setDirectOutput(false);
+  } catch {
+    /* host is stopping */
+  }
 }
 
 function configureSession(): void {
@@ -382,6 +450,74 @@ function buildApi(): InvokableApi {
       obsPasswordStorage: obsPasswordStorageMode(),
       platform: process.platform,
     }),
+
+    getVcamState: async (): Promise<VcamState> => {
+      if (!vcamStatus) return refreshVcamState();
+      return currentVcamState();
+    },
+
+    refreshVcamStatus: async (): Promise<VcamState> => refreshVcamState(),
+
+    installVcam: async (): Promise<VcamState> => {
+      vcamLastError = null;
+      await runVcamAction(vcamRoot(), 'install');
+      logLine('[vcam] virtual camera filter installed and registered.');
+      return refreshVcamState();
+    },
+
+    uninstallVcam: async (): Promise<VcamState> => {
+      await stopDirectVirtualCam();
+      vcamLastError = null;
+      await runVcamAction(vcamRoot(), 'uninstall');
+      logLine('[vcam] virtual camera filter unregistered and removed.');
+      return refreshVcamState();
+    },
+
+    startVirtualCam: async (): Promise<VcamState> => {
+      const cameraHost = requireHost();
+      if (!vcamStatus) await refreshVcamState();
+      if (!vcamStatus?.installed) {
+        throw new Error('Install the bundled virtual camera filter first.');
+      }
+      vcamLastError = null;
+      if (!vcam) {
+        vcam = new DirectVirtualCam({
+          rootDir: vcamRoot(),
+          sourceHtmlPath: path.join(app.getAppPath(), 'src', 'vcam', 'vcam-source.html'),
+          preloadPath: path.join(__dirname, 'vcam-preload.js'),
+          overlayUrl,
+          width: VCAM_WIDTH,
+          height: VCAM_HEIGHT,
+          fps: VCAM_FPS,
+          log: logLine,
+          onStopped: (error) => {
+            if (error) vcamLastError = error;
+            try {
+              host?.setDirectOutput(false);
+            } catch {
+              /* host is stopping */
+            }
+            sendToUi('camera-fx:vcam', currentVcamState());
+          },
+        });
+      }
+      try {
+        await vcam.start();
+      } catch (error) {
+        vcamLastError = error instanceof Error ? error.message : String(error);
+        logLine(`[vcam] start failed: ${vcamLastError}`);
+        throw error;
+      }
+      cameraHost.setDirectOutput(true);
+      logLine(`[vcam] direct virtual camera started (${VCAM_WIDTH}x${VCAM_HEIGHT} @ ${VCAM_FPS} fps).`);
+      return currentVcamState();
+    },
+
+    stopVirtualCam: async (): Promise<VcamState> => {
+      await stopDirectVirtualCam();
+      logLine('[vcam] direct virtual camera stopped.');
+      return currentVcamState();
+    },
   };
 }
 
@@ -403,6 +539,7 @@ function registerIpc(): void {
 
 async function shutdown(): Promise<void> {
   quitting = true;
+  await stopDirectVirtualCam();
   try {
     previewWindow?.close();
   } catch {

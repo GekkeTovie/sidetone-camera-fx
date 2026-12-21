@@ -23,7 +23,7 @@ import {
 } from '../core/config.js';
 
 export const EXTENSION_ID = 'sidetone-camera-fx';
-export const EXTENSION_VERSION = '0.4.0';
+export const EXTENSION_VERSION = '0.5.0';
 export const MIN_FLASH_OPACITY = 0.05;
 
 export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {

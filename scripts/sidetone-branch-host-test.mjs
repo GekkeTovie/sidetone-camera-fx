@@ -35,7 +35,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUT_FILE = path.join(ROOT, 'dev', 'branch-host-test-output.txt');
 const BRANCH_DIR = process.env.SIDETONE_BRANCH_DIR || '';
 const CAMERA_MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'sidetone-extension.json'), 'utf8'));
-const RELEASE_ZIP = path.join(ROOT, 'release', `${CAMERA_MANIFEST.id}-${CAMERA_MANIFEST.version}.zip`);
+const RELEASE_ZIP = path.join(ROOT, 'release', 'panel', `${CAMERA_MANIFEST.id}-${CAMERA_MANIFEST.version}.zip`);
 
 const ALLOWED_SOURCES = new Set(['deck', 'hotkey', 'ui', 'preview']);
 const FORBIDDEN_OBS_REQUESTS = new Set([
@@ -131,12 +131,12 @@ async function bundleBranch() {
   return import(pathToFileURL(outfile).href);
 }
 
-function makeNeedsSetupZip(fixturesDir) {
+function makeNeedsSetupZip(fixturesDir, baseManifest) {
   const id = 'sidetone-camera-fx-needs-setup';
   const manifest = {
-    ...structuredClone(CAMERA_MANIFEST),
+    ...structuredClone(baseManifest),
     id,
-    permissions: [CAMERA_MANIFEST.permissions.find((perm) => perm.name === 'obs')],
+    permissions: [baseManifest.permissions.find((perm) => perm.name === 'obs')],
   };
   const zip = new AdmZip(RELEASE_ZIP);
   zip.updateFile('sidetone-extension.json', Buffer.from(JSON.stringify(manifest, null, 2)));
@@ -248,7 +248,7 @@ async function main() {
     throw new Error('Set SIDETONE_BRANCH_DIR to a checkout of the Sidetone host branch.');
   }
   if (!fs.existsSync(RELEASE_ZIP)) {
-    throw new Error(`${RELEASE_ZIP} is missing; run npm run package:release first.`);
+    throw new Error(`${RELEASE_ZIP} is missing; run node scripts/package-release.mjs --panel first.`);
   }
 
   const branchCommit = execFileSync('git', ['-C', BRANCH_DIR, 'rev-parse', '--short', 'HEAD'], {
@@ -272,8 +272,21 @@ async function main() {
   fs.mkdirSync(fixturesDir, { recursive: true });
   out(`Own test profile: ${profileDir}`);
 
-  const zipBytes = fs.readFileSync(RELEASE_ZIP);
+  let zipBytes = fs.readFileSync(RELEASE_ZIP);
   const zipName = path.basename(RELEASE_ZIP);
+  // The original fork branch (7007464) predates manifest secret declarations:
+  // its host uses top-level getSecret/setSecret instead. For that host only,
+  // write a compatibility fixture with the secrets field removed. The release
+  // zip itself keeps the upstream 1.2.0 declaration.
+  const fixtureZip = new AdmZip(zipBytes);
+  let fixtureManifest = JSON.parse(fixtureZip.readAsText('sidetone-extension.json'));
+  if (!branch.validateExtensionManifest(fixtureManifest).ok && Array.isArray(fixtureManifest.secrets)) {
+    fixtureManifest = structuredClone(fixtureManifest);
+    delete fixtureManifest.secrets;
+    fixtureZip.updateFile('sidetone-extension.json', Buffer.from(`${JSON.stringify(fixtureManifest, null, 2)}\n`));
+    zipBytes = fixtureZip.toBuffer();
+    out('Old fork host fixture: secrets declaration removed for compatibility with 7007464 validator');
+  }
   fs.writeFileSync(path.join(fixturesDir, zipName), zipBytes);
   const cameraEntry = {
     id: CAMERA_MANIFEST.id,
@@ -285,7 +298,7 @@ async function main() {
     sha256: sha256(zipBytes),
   };
   const invalid = makeInvalidManifestZip(fixturesDir);
-  const needsSetupFixture = makeNeedsSetupZip(fixturesDir);
+  const needsSetupFixture = makeNeedsSetupZip(fixturesDir, fixtureManifest);
   const testIndex = { schemaVersion: 1, extensions: [cameraEntry, invalid.entry, needsSetupFixture.entry] };
   fs.writeFileSync(path.join(fixturesDir, 'test-index.json'), `${JSON.stringify(testIndex, null, 2)}\n`);
 
@@ -409,7 +422,7 @@ async function main() {
   const obsUrl = `ws://127.0.0.1:${obs.port}`;
   const dataDir = path.join(profileDir, 'extension-data', CAMERA_MANIFEST.id);
   fs.mkdirSync(dataDir, { recursive: true });
-  await secretStore.set(CAMERA_MANIFEST.id, 'obsPassword', 'host-secret');
+  await secretStore.set(CAMERA_MANIFEST.id, 'obs-password', 'host-secret');
   const secretsRaw = fs.readFileSync(secretsFile, 'utf8');
   check(
     'host secret store encrypts the OBS password on disk',
@@ -432,7 +445,7 @@ async function main() {
   );
   check(
     'OBS password came from the host secret store and the host data folder exists',
-    enable.ok === true && (await secretStore.get(CAMERA_MANIFEST.id, 'obsPassword')) === 'host-secret' && fs.existsSync(dataDir) && fs.statSync(dataDir).isDirectory(),
+    enable.ok === true && (await secretStore.get(CAMERA_MANIFEST.id, 'obs-password')) === 'host-secret' && fs.existsSync(dataDir) && fs.statSync(dataDir).isDirectory(),
     dataDir,
   );
   const obsState = obs.getState();
@@ -480,7 +493,7 @@ async function main() {
   check(
     'panel relay stores the OBS password in the host secret store, encrypted on disk',
     setViaPanel.ok === true &&
-      (await secretStore.get(CAMERA_MANIFEST.id, 'obsPassword')) === 'host-secret' &&
+      (await secretStore.get(CAMERA_MANIFEST.id, 'obs-password')) === 'host-secret' &&
       !fs.readFileSync(secretsFile, 'utf8').includes('host-secret'),
     setViaPanel.ok ? 'stored' : JSON.stringify(setViaPanel.error),
   );
@@ -488,7 +501,7 @@ async function main() {
   check(
     'panel relay clears the stored OBS password',
     clearViaPanel.ok === true &&
-      (await secretStore.get(CAMERA_MANIFEST.id, 'obsPassword')) === null &&
+      (await secretStore.get(CAMERA_MANIFEST.id, 'obs-password')) === null &&
       panelStateFromMessages()?.hasPassword === false,
     clearViaPanel.ok ? 'cleared' : JSON.stringify(clearViaPanel.error),
   );
@@ -499,7 +512,7 @@ async function main() {
   check(
     'panel relay password change reconnects OBS and reports ready again',
     resetViaPanel.ok === true &&
-      (await secretStore.get(CAMERA_MANIFEST.id, 'obsPassword')) === 'host-secret' &&
+      (await secretStore.get(CAMERA_MANIFEST.id, 'obs-password')) === 'host-secret' &&
       panelStateFromMessages()?.hasPassword === true &&
       panelStateFromMessages()?.status?.state === 'ready',
     resetViaPanel.ok ? `status ${panelStateFromMessages()?.status?.state}` : JSON.stringify(resetViaPanel.error),
@@ -725,7 +738,7 @@ async function main() {
   );
 
   // 11b. Host secret store: a wrong secret gives OBS_AUTH_FAILED, a missing secret fails auth too.
-  await secretStore.set(CAMERA_MANIFEST.id, 'obsPassword', 'wrong-secret');
+  await secretStore.set(CAMERA_MANIFEST.id, 'obs-password', 'wrong-secret');
   const saveWrongPassword = await manager.saveSettings(CAMERA_MANIFEST.id, {
     ...settingsForObs,
     overlayPort: 0,
@@ -742,14 +755,14 @@ async function main() {
       ? 'unexpectedly enabled'
       : `${enableWrongPassword.error?.code}: ${enableWrongPassword.error?.message}`,
   );
-  await secretStore.delete(CAMERA_MANIFEST.id, 'obsPassword');
+  await secretStore.delete(CAMERA_MANIFEST.id, 'obs-password');
   const enableMissingPassword = await manager.enable(CAMERA_MANIFEST.id);
   check(
     'missing OBS password in the host secret store fails enable with OBS_AUTH_FAILED',
     enableMissingPassword.ok === false && enableMissingPassword.error?.code === 'OBS_AUTH_FAILED',
     enableMissingPassword.ok ? 'unexpectedly enabled' : `${enableMissingPassword.error?.code}: ${enableMissingPassword.error?.message}`,
   );
-  await secretStore.set(CAMERA_MANIFEST.id, 'obsPassword', 'host-secret');
+  await secretStore.set(CAMERA_MANIFEST.id, 'obs-password', 'host-secret');
 
   // 12. Invalid settings are refused before anything changes.
   const badSettings = await manager.saveSettings(CAMERA_MANIFEST.id, {

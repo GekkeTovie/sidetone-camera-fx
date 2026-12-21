@@ -1,6 +1,6 @@
-# SideTone extension contract for SideTone Camera FX (v0.4.0)
+# SideTone extension contract for SideTone Camera FX
 
-This document maps Camera FX 0.4.0 onto the SideTone extension host branch
+This document originally mapped Camera FX 0.4.0 onto the SideTone extension host branch
 `feat/extensions-panel-secrets` (fork `GekkeTovie/soundboard`, commit `7007464`,
 based on `extensions-infrastructure` @ `96edbae`, 20 December 2026). The PR against
 `Dolfijn004/main` is https://github.com/Dolfijn004/Sidetone/pull/25. The source of

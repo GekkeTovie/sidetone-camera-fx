@@ -28,8 +28,10 @@ import type {
   PlayResult,
   SidetoneShellContext,
   SoundPlayEvent,
+  VcamStatus,
 } from '../contracts.js';
 import { isActionId } from '../core/actions.js';
+import { getVcamStatus, runVcamAction } from '../vcam/setup.js';
 import { CameraFxExtensionRuntime } from './runtime.js';
 import type { ShellAdapter } from './shell-adapter.js';
 import {
@@ -44,10 +46,17 @@ export type SidetonePermissionContext = {
   has?: (name: string) => boolean;
 };
 
+/** Upstream 1.2.0 read-only secret handle: context.secrets.get(name). */
+export type SidetoneSecretsContext = {
+  get?: (key: string) => Promise<string | null> | string | null;
+};
+
+/** Older fork hosts also expose setters for the panel; upstream uses its own form. */
 export type SidetoneSecretContext = {
   getSecret?: (key: string) => Promise<string | null> | string | null;
   setSecret?: (key: string, value: string) => Promise<void> | void;
   deleteSecret?: (key: string) => Promise<void> | void;
+  secrets?: SidetoneSecretsContext;
 };
 
 export type SidetoneEnableContext = SidetoneSecretContext & {
@@ -90,7 +99,10 @@ const KNOWN_CODES: SidetoneContractErrorCode[] = [
   'ASSET_MISSING',
 ];
 
-const OBS_PASSWORD_SECRET = 'obsPassword';
+// Upstream 1.2.0 requires lowercase secret names. The fork stored the same
+// secret as "obsPassword" in 0.4.0; read that as a migration fallback.
+const OBS_PASSWORD_SECRET = 'obs-password';
+const LEGACY_OBS_PASSWORD_SECRET = 'obsPassword';
 const OBS_PASSWORD_MAX_LENGTH = 4096;
 
 /** Error with one of the agreed extension error codes. The host reads `code` and `recoverable`. */
@@ -133,9 +145,11 @@ type LogSink = (message: unknown) => void;
 type Controller = {
   runtime: CameraFxExtensionRuntime;
   settings: ReturnType<typeof normalizeExtensionSettings>;
+  directory: string;
   dataDir: string;
   log: LogSink;
   hasPassword: boolean;
+  vcam: VcamStatus | null;
   panelPost: ((message: unknown) => boolean) | null;
 };
 
@@ -170,11 +184,23 @@ function logLine(entry: ExtensionLogEntry): string {
   return `${parts.join(' ')}: ${entry.message}`;
 }
 
-/** Reads a secret from the host store only. Returns null when it is missing or unreadable. */
+/**
+ * Reads a secret from the host store only. Supports upstream 1.2.0
+ * context.secrets.get(name) and the older fork top-level getSecret(key).
+ * Returns null when it is missing or unreadable.
+ */
 async function readHostSecret(
   context: SidetoneSecretContext,
   key: string,
 ): Promise<string | null> {
+  if (context.secrets && typeof context.secrets.get === 'function') {
+    try {
+      const value = await context.secrets.get(key);
+      if (typeof value === 'string' && value) return value;
+    } catch {
+      /* undeclared or unreadable: fall through to the legacy getter */
+    }
+  }
   if (typeof context.getSecret !== 'function') return null;
   try {
     const value = await context.getSecret(key);
@@ -184,6 +210,14 @@ async function readHostSecret(
   }
 }
 
+async function readObsPasswordSecret(context: SidetoneSecretContext): Promise<string | null> {
+  for (const key of [OBS_PASSWORD_SECRET, LEGACY_OBS_PASSWORD_SECRET]) {
+    const value = await readHostSecret(context, key);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
 function panelStateFor(controller: Controller): HostPanelState {
   return {
     version: EXTENSION_VERSION,
@@ -191,6 +225,7 @@ function panelStateFor(controller: Controller): HostPanelState {
     overlayUrl: controller.runtime.getOverlayUrl(),
     hasPassword: controller.hasPassword,
     testAction: controller.settings.testAction,
+    vcam: controller.vcam,
   };
 }
 
@@ -239,10 +274,11 @@ function createShell(
       /* per-sound choices are passed with each signal and owned by the host */
     },
     async getSecret(key) {
-      const stored = await readHostSecret(context, key);
-      if (stored !== null) return stored;
-      if (key === OBS_PASSWORD_SECRET) return process.env.SIDETONE_OBS_PASSWORD ?? null;
-      return null;
+      if (key === OBS_PASSWORD_SECRET || key === LEGACY_OBS_PASSWORD_SECRET) {
+        const password = await readObsPasswordSecret(context);
+        return password ?? process.env.SIDETONE_OBS_PASSWORD ?? null;
+      }
+      return readHostSecret(context, key);
     },
   };
   return {
@@ -303,9 +339,11 @@ export async function onEnable(
   const controller: Controller = {
     runtime: null as unknown as CameraFxExtensionRuntime,
     settings,
+    directory,
     dataDir,
     log: sink,
-    hasPassword: (await readHostSecret(context, OBS_PASSWORD_SECRET)) !== null,
+    hasPassword: (await readObsPasswordSecret(context)) !== null,
+    vcam: null,
     panelPost: null,
   };
   const shell = createShell(
@@ -336,6 +374,26 @@ export async function onEnable(
     const message = status.message || 'Camera FX could not start.';
     controller.log(`startup failed (${code}): ${message}`);
     throw new CameraFxContractError(code, message);
+  }
+
+  // The virtual camera filter lives outside the extension folder (it is
+  // registered machine-wide from Program Files). Upstream 1.2.0 has no install
+  // hook, so report the status clearly in the host log instead of failing
+  // silently. Installation is done with virtualcam\install-vcam.cmd or the
+  // companion/panel buttons; no secret or OBS state is touched here.
+  try {
+    controller.vcam = await getVcamStatus(directory);
+    if (controller.vcam.supported) {
+      if (controller.vcam.installed && controller.vcam.complete) {
+        controller.log(`[vcam] Virtual camera registered: ${controller.vcam.dll64 ?? controller.vcam.target}`);
+      } else {
+        controller.log(
+          '[vcam] Virtual camera filter is not registered. Run virtualcam\\install-vcam.cmd as administrator (UAC prompt) or use the companion Install button. Until then no OBS Virtual Camera device exists; without a frame writer apps only see the bundled placeholder.',
+        );
+      }
+    }
+  } catch {
+    controller.vcam = null;
   }
 }
 
@@ -428,6 +486,38 @@ export async function onPanelMessage(
     case 'refresh':
       sendPanelState(controller);
       return true;
+
+    case 'vcamStatus':
+    case 'vcamRefresh':
+      controller.vcam = await getVcamStatus(controller.directory);
+      sendPanelState(controller);
+      return true;
+
+    case 'vcamInstall': {
+      try {
+        await runVcamAction(controller.directory, 'install');
+        controller.vcam = await getVcamStatus(controller.directory);
+        sendPanelNotice(controller, 'Virtual camera installed. Restart apps that already listed cameras.', 'ok');
+      } catch (error) {
+        controller.vcam = await getVcamStatus(controller.directory);
+        sendPanelNotice(controller, `Virtual camera install failed: ${errorText(error)}`, 'error');
+      }
+      sendPanelState(controller);
+      return true;
+    }
+
+    case 'vcamUninstall': {
+      try {
+        await runVcamAction(controller.directory, 'uninstall');
+        controller.vcam = await getVcamStatus(controller.directory);
+        sendPanelNotice(controller, 'Virtual camera unregistered and removed.', 'ok');
+      } catch (error) {
+        controller.vcam = await getVcamStatus(controller.directory);
+        sendPanelNotice(controller, `Virtual camera removal failed: ${errorText(error)}`, 'error');
+      }
+      sendPanelState(controller);
+      return true;
+    }
 
     case 'test': {
       const actionId: ActionId = isActionId(payload.actionId)

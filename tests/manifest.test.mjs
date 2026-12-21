@@ -74,20 +74,39 @@ test('root manifest is valid and uses the agreed names', () => {
   assert.equal(baseManifest.id, 'sidetone-camera-fx');
   assert.equal(baseManifest.entry, 'main.mjs');
   assert.equal(baseManifest.icon, 'icon.png');
-  assert.equal(baseManifest.panel, 'panel.html');
+  assert.equal('panel' in baseManifest, false, 'default manifest omits panel for upstream 1.2.0');
   assert.equal(baseManifest.name, 'Camera FX');
+  assert.deepEqual(baseManifest.secrets.map((secret) => secret.name), ['obs-password']);
+  assert.equal(baseManifest.secrets[0].title.length > 0, true);
   assert.deepEqual(baseManifest.triggers, ['sound.play']);
   assert.ok(baseManifest.soundSettings && baseManifest.soundSettings.type === 'object');
   assert.deepEqual(baseManifest.permissions.map((p) => p.name), ['obs', 'local-overlay']);
   assert.equal(baseManifest.sounds, 'any');
   assert.ok(fs.existsSync(path.join(ROOT, baseManifest.icon)), 'icon file exists');
-  const panelFile = path.join(ROOT, baseManifest.panel);
-  assert.ok(fs.existsSync(panelFile), 'panel file exists');
+  // The optional fork panel stays in the repo for panel-capable hosts only.
+  const panelFile = path.join(ROOT, 'panel.html');
+  assert.ok(fs.existsSync(panelFile), 'panel file exists for the fork variant');
   const panelHtml = fs.readFileSync(panelFile, 'utf8');
   assert.ok(Buffer.byteLength(panelHtml) <= 512 * 1024, 'panel is at most 512 KB');
   assert.ok(!/<script\b[^>]*\bsrc=/i.test(panelHtml), 'panel has no external script');
   assert.ok(!/<link\b[^>]*\bhref=/i.test(panelHtml), 'panel has no external stylesheet');
   assert.ok(!/(?:src|href)=["']https?:/i.test(panelHtml), 'panel loads no remote URLs');
+  // Bundled virtual camera and its source/licences must be in the repo.
+  for (const rel of [
+    'virtualcam/bin/obs-virtualcam-module64.dll',
+    'virtualcam/bin/obs-virtualcam-module32.dll',
+    'virtualcam/bin/camera-fx-vcam-writer.exe',
+    'virtualcam/bin/camera-fx-vcam-setup.exe',
+    'virtualcam/bin/placeholder.png',
+    'virtualcam/README.md',
+    'virtualcam/THIRD-PARTY-NOTICES.md',
+    'virtualcam/install-vcam.cmd',
+    'virtualcam/obs-studio/COPYING',
+    'virtualcam/obs-studio/deps/libdshowcapture/src/COPYING',
+    'scripts/build-virtualcam.ps1',
+  ]) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `${rel} exists`);
+  }
   assert.equal(baseManifest.version, JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
 });
 
@@ -106,9 +125,12 @@ test('manifest rejects unsafe or missing entry, icon and unknown fields', () => 
   expectInvalid(mutated((m) => { m.entry = '/abs/main.mjs'; }), 'entry');
   expectInvalid(mutated((m) => delete m.icon), 'icon');
   expectInvalid(mutated((m) => { m.icon = 'assets\\icon.png'; }), 'icon');
-  expectInvalid(mutated((m) => { m.panel = '../escape.html'; }), 'panel');
-  expectInvalid(mutated((m) => { m.panel = 'C:/tmp/panel.html'; }), 'panel');
-  expectInvalid(mutated((m) => { m.panel = 'panel.txt'; }), 'panel');
+  // Upstream 1.2.0 rejects panel; the optional fork variant allows it explicitly.
+  expectInvalid(mutated((m) => { m.panel = 'panel.html'; }), 'panel is not allowed');
+  assert.equal(validateManifest(mutated((m) => { m.panel = 'panel.html'; }), { allowPanel: true }).ok, true);
+  assert.equal(validateManifest(mutated((m) => { m.panel = '../escape.html'; }), { allowPanel: true }).ok, false);
+  assert.equal(validateManifest(mutated((m) => { m.panel = 'C:/tmp/panel.html'; }), { allowPanel: true }).ok, false);
+  assert.equal(validateManifest(mutated((m) => { m.panel = 'panel.txt'; }), { allowPanel: true }).ok, false);
   // The real branch validator rejects unknown fields.
   expectInvalid(mutated((m) => { m['x-perSound'] = {}; }), 'x-perSound is not allowed');
   assert.equal(safePackagePath('overlay/engine.js'), true);
@@ -126,6 +148,10 @@ test('manifest rejects bad permissions, triggers, sounds and settings', () => {
   expectInvalid(mutated((m) => { m.triggers = ['sound.stop']; }), 'sound.stop');
   expectInvalid(mutated((m) => { m.triggers = ['sound.play', 'sound.play']; }), 'used more than once');
   expectInvalid(mutated((m) => { m.sounds = 3; }), 'sounds');
+  expectInvalid(mutated((m) => { m.secrets = 'obsPassword'; }), 'secrets');
+  expectInvalid(mutated((m) => { m.secrets = [{ name: 'Obs Password', title: 'x' }]; }), 'secrets[0].name');
+  expectInvalid(mutated((m) => { m.secrets = [{ name: 'obsPassword', title: '' }]; }), 'secrets[0].title');
+  expectInvalid(mutated((m) => { m.secrets.push({ name: 'obs-password', title: 'again' }); }), 'used more than once');
   expectInvalid(mutated((m) => { m.settings = null; }), 'settings');
   expectInvalid(mutated((m) => { m.settings = { type: 'string', properties: {} }; }), 'settings');
   expectInvalid(mutated((m) => { m.settings.properties.obsUrl = 'ws://127.0.0.1:4455'; }), 'properties.obsUrl');
@@ -190,7 +216,6 @@ test('verifyPackage accepts a matching zip and rejects bad hashes, versions and 
       [MANIFEST_FILE]: JSON.stringify(baseManifest),
       'main.mjs': 'export async function activate() { return {}; }\n',
       'icon.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
-      'panel.html': '<!doctype html><title>panel</title>',
       'overlay/overlay.html': '<!doctype html><title>overlay</title>',
     };
     const zip = makeZip(dir, entries);
@@ -216,20 +241,38 @@ test('verifyPackage accepts a matching zip and rejects bad hashes, versions and 
     const missingEntry = makeZip(dir, {
       [MANIFEST_FILE]: JSON.stringify(baseManifest),
       'icon.png': entries['icon.png'],
-      'panel.html': entries['panel.html'],
     });
     const missingResult = verifyPackage(missingEntry, { expectedSha256: sha256(missingEntry) });
     assert.equal(missingResult.ok, false);
     assert.ok(missingResult.errors.some((e) => e.includes('entry') && e.includes('missing')));
 
-    const missingPanel = makeZip(dir, {
+    const missingIcon = makeZip(dir, {
       [MANIFEST_FILE]: JSON.stringify(baseManifest),
+      'main.mjs': entries['main.mjs'],
+    });
+    const missingIconResult = verifyPackage(missingIcon, { expectedSha256: sha256(missingIcon) });
+    assert.equal(missingIconResult.ok, false);
+    assert.ok(missingIconResult.errors.some((e) => e.includes('icon') && e.includes('missing')));
+
+    const panelManifest = { ...baseManifest, panel: 'panel.html' };
+    const missingPanel = makeZip(dir, {
+      [MANIFEST_FILE]: JSON.stringify(panelManifest),
       'main.mjs': entries['main.mjs'],
       'icon.png': entries['icon.png'],
     });
-    const missingPanelResult = verifyPackage(missingPanel, { expectedSha256: sha256(missingPanel) });
+    const rejectedPanel = verifyPackage(missingPanel);
+    assert.equal(rejectedPanel.ok, false);
+    assert.ok(rejectedPanel.errors.some((e) => e.includes('panel is not allowed')));
+    const missingPanelResult = verifyPackage(missingPanel, { allowPanel: true });
     assert.equal(missingPanelResult.ok, false);
     assert.ok(missingPanelResult.errors.some((e) => e.includes('panel') && e.includes('missing')));
+    const panelOk = makeZip(dir, {
+      [MANIFEST_FILE]: JSON.stringify(panelManifest),
+      'main.mjs': entries['main.mjs'],
+      'icon.png': entries['icon.png'],
+      'panel.html': '<!doctype html><title>panel</title>',
+    });
+    assert.equal(verifyPackage(panelOk, { allowPanel: true }).ok, true);
 
     const broken = path.join(dir, 'broken.zip');
     fs.writeFileSync(broken, 'not a zip');

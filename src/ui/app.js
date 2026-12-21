@@ -28,6 +28,7 @@
     snapshot: null,
     info: null,
     hasPassword: false,
+    vcam: null,
     log: [],
     tab: 'overview',
     renderPending: false,
@@ -90,6 +91,21 @@
       toast(error && error.message ? error.message : String(error), 'error');
       return undefined;
     }
+  }
+
+  async function runVcam(task, okMessage) {
+    try {
+      state.vcam = await task();
+      if (okMessage) toast(okMessage, 'ok');
+    } catch (error) {
+      toast(error && error.message ? error.message : String(error), 'error');
+      try {
+        state.vcam = await api.getVcamState();
+      } catch (_err) {
+        /* keep the previous state */
+      }
+    }
+    renderAll(true);
   }
 
   function clamp(value, min, max, fallback) {
@@ -220,6 +236,95 @@
       h('p', { class: 'stat-label', text: label }),
       h('p', { class: `stat-value${valueClass ? ` ${valueClass}` : ''}`, text: value }),
       detail ? h('p', { class: 'stat-detail', text: detail }) : null,
+    );
+  }
+
+  function renderVcamSection() {
+    const vcam = state.vcam;
+    const status = vcam?.status;
+    let stateText = 'Unknown';
+    let stateClass = 'state-warn';
+    let detail = 'Checking the bundled virtual camera filter...';
+    if (vcam && status) {
+      if (!status.supported) {
+        stateText = 'Unavailable';
+        stateClass = 'state-bad';
+        detail = status.error || 'The virtual camera filter is only supported on Windows.';
+      } else if (status.installed && status.complete) {
+        stateText = 'Installed';
+        stateClass = 'state-ok';
+        detail = 'OBS Virtual Camera is registered in DirectShow. No OBS Studio needed for direct mode.';
+      } else if (status.installed) {
+        stateText = 'Incomplete';
+        stateClass = 'state-warn';
+        detail = 'The filter is partially installed. Choose Install / repair to register it again.';
+      } else {
+        stateText = 'Not installed';
+        stateClass = 'state-warn';
+        detail = 'Install the bundled DirectShow filter once. Windows asks for Administrator rights (UAC).';
+      }
+    }
+    const active = Boolean(vcam?.active);
+    const installed = Boolean(status?.installed);
+    const error = vcam?.error;
+    const liveText = active
+      ? `Writing ${vcam.frames} frame${vcam.frames === 1 ? '' : 's'} at ${vcam.width}x${vcam.height}, ${vcam.fps} fps straight into OBSVirtualCamVideo.`
+      : 'The direct camera is stopped. Choose Start direct camera to write frames without OBS Studio.';
+
+    return h(
+      'section',
+      { class: 'section' },
+      h('div', { class: 'section-head' },
+        h('div', null,
+          h('h2', { class: 'section-title', text: 'Virtual camera' }),
+          h('p', { class: 'section-lede', text: 'The bundled OBS Virtual Camera filter works with OBS Studio or with this app as the frame writer. Installing registers a COM filter and needs Administrator rights; Windows shows a UAC prompt.' }),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'stat-grid' },
+        stat('Filter', stateText, detail, stateClass),
+        stat(
+          'Direct output',
+          active ? 'Running' : 'Stopped',
+          liveText,
+          active ? 'state-ok' : 'state-warn',
+        ),
+      ),
+      error ? h('p', { class: 'quick-note', text: `Last virtual camera error: ${error}` }) : null,
+      status?.target
+        ? h('p', { class: 'quick-note', text: `Install folder: ${status.target}${status.admin ? ' · running as Administrator' : ''}` })
+        : null,
+      h(
+        'div',
+        { class: 'btn-row' },
+        h('button', { class: 'btn', type: 'button', onclick: () => void runVcam(() => api.refreshVcamStatus()) }, 'Refresh status'),
+        h('button', {
+          class: 'btn btn-primary',
+          type: 'button',
+          disabled: !status?.supported,
+          onclick: () => void runVcam(() => api.installVcam(), 'Virtual camera installed and registered.'),
+        }, status?.installed ? 'Install / repair' : 'Install virtual camera'),
+        h('button', {
+          class: 'btn btn-quiet-danger',
+          type: 'button',
+          disabled: !installed,
+          onclick: () => void runVcam(() => api.uninstallVcam(), 'Virtual camera removed.'),
+        }, 'Uninstall'),
+        h('button', {
+          class: 'btn btn-primary',
+          type: 'button',
+          disabled: !installed || active,
+          title: installed ? 'Write camera frames and Camera FX overlays without OBS Studio.' : 'Install the filter first.',
+          onclick: () => void runVcam(() => api.startVirtualCam(), 'Direct virtual camera is writing frames.'),
+        }, 'Start direct camera'),
+        h('button', {
+          class: 'btn',
+          type: 'button',
+          disabled: !active,
+          onclick: () => void runVcam(() => api.stopVirtualCam(), 'Direct virtual camera stopped.'),
+        }, 'Stop direct camera'),
+      ),
     );
   }
 
@@ -445,7 +550,7 @@
       h('pre', { class: 'log-tail', id: 'log-tail', text: state.log.length ? state.log.slice(-14).join('\n') : 'No log lines yet.' }),
     );
 
-    return h('div', null, hero, stats, controls, obsForm, logSection);
+    return h('div', null, hero, stats, controls, renderVcamSection(), obsForm, logSection);
   }
 
   // ----------------------------------------------------------------- actions
@@ -855,7 +960,7 @@
     const infoList = h(
       'dl',
       { class: 'info-list' },
-      h('dt', { text: 'Version' }), h('dd', { text: info?.version || '0.4.0' }),
+      h('dt', { text: 'Version' }), h('dd', { text: info?.version || '0.5.0' }),
       h('dt', { text: 'Data folder' }), h('dd', { text: info?.homeDir || '–' }),
       h('dt', { text: 'Overlay URL' }), h('dd', { text: info?.overlayUrl || '–' }),
       h('dt', { text: 'SideTone data folder' }), h('dd', { text: info?.sidetoneDataDir || '–' }),
@@ -1037,16 +1142,18 @@
       if (tail) tail.textContent = state.log.slice(-14).join('\n');
     });
 
-    const [snapshot, info, hasPassword] = await Promise.all([
+    const [snapshot, info, hasPassword, vcam] = await Promise.all([
       api.getSnapshot().catch((error) => {
         toast(error && error.message ? error.message : String(error), 'error');
         return null;
       }),
       api.getAppInfo().catch(() => null),
       api.hasObsPassword().catch(() => false),
+      api.getVcamState().catch(() => null),
     ]);
     state.info = info;
     state.hasPassword = Boolean(hasPassword);
+    state.vcam = vcam;
     if (snapshot) {
       state.snapshot = snapshot;
       renderAll(true);

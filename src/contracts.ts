@@ -291,6 +291,32 @@ export type HostSnapshot = {
 };
 
 /** Information shown in the About / Settings footer. */
+/** Bundled OBS Virtual Camera DirectShow filter registration status. */
+export type VcamStatus = {
+  supported: boolean;
+  installed: boolean;
+  complete: boolean;
+  dll64: string | null;
+  dll32: string | null;
+  dll64Exists: boolean;
+  dll32Exists: boolean;
+  directShow64: boolean;
+  directShow32: boolean;
+  target: string;
+  admin?: boolean;
+  error?: string;
+};
+
+export type VcamState = {
+  status: VcamStatus;
+  active: boolean;
+  frames: number;
+  width: number;
+  height: number;
+  fps: number;
+  error: string | null;
+};
+
 export type AppInfo = {
   version: string;
   homeDir: string;
@@ -325,6 +351,12 @@ export type CameraFxApi = {
   openOverlayPreview(): Promise<void>;
   openExternal(url: string): Promise<void>;
   getAppInfo(): Promise<AppInfo>;
+  getVcamState(): Promise<VcamState>;
+  refreshVcamStatus(): Promise<VcamState>;
+  installVcam(): Promise<VcamState>;
+  uninstallVcam(): Promise<VcamState>;
+  startVirtualCam(): Promise<VcamState>;
+  stopVirtualCam(): Promise<VcamState>;
 };
 
 // ============================================================================
@@ -533,6 +565,7 @@ export type HostPanelState = {
   overlayUrl: string;
   hasPassword: boolean;
   testAction: ActionId;
+  vcam?: VcamStatus | null;
 };
 
 /** Result notice the extension sends to its sandboxed host panel. */

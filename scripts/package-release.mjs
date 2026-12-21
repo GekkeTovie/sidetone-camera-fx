@@ -29,6 +29,7 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RELEASE_DIR = path.join(ROOT, 'release');
+const PANEL_VARIANT = process.argv.includes('--panel');
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -55,6 +56,14 @@ function walk(dir, base = dir, out = []) {
     else out.push(path.relative(base, full).split(path.sep).join('/'));
   }
   return out;
+}
+
+function copyTree(staging, relSource) {
+  const source = path.join(ROOT, relSource);
+  if (!fs.existsSync(source)) fail(`missing ${relSource}`);
+  for (const rel of walk(source)) {
+    copyInto(staging, path.join(relSource, rel), path.join(relSource, rel));
+  }
 }
 
 async function bundleEntry(staging) {
@@ -88,18 +97,46 @@ async function main() {
     fail(`package.json version ${pkg.version} does not match manifest version ${manifest.version}`);
   }
 
-  const staging = path.join(RELEASE_DIR, `staging-${manifest.version}`);
+  // --panel builds the optional fork variant with the sandboxed panel field.
+  // The default release zip omits `panel` so upstream extensions-infrastructure
+  // (v1.2.0) accepts it. The repository manifest stays panel-free.
+  const releaseDir = PANEL_VARIANT ? path.join(RELEASE_DIR, 'panel') : RELEASE_DIR;
+  const staging = path.join(releaseDir, `staging-${manifest.version}`);
   fs.rmSync(staging, { recursive: true, force: true });
   fs.mkdirSync(staging, { recursive: true });
-  fs.mkdirSync(RELEASE_DIR, { recursive: true });
+  fs.mkdirSync(releaseDir, { recursive: true });
 
   copyInto(staging, MANIFEST_FILE);
   copyInto(staging, manifest.icon, manifest.icon);
-  if (manifest.panel) copyInto(staging, manifest.panel, manifest.panel);
+  if (PANEL_VARIANT) {
+    copyInto(staging, 'panel.html', 'panel.html');
+    const stagedManifest = readJson(path.join(staging, MANIFEST_FILE));
+    stagedManifest.panel = 'panel.html';
+    const panelCheck = validateManifest(stagedManifest, { allowPanel: true });
+    if (!panelCheck.ok) fail(`panel manifest is invalid:\n- ${panelCheck.errors.join('\n- ')}`);
+    fs.writeFileSync(path.join(staging, MANIFEST_FILE), `${JSON.stringify(stagedManifest, null, 2)}\n`);
+  }
   copyInto(staging, 'README.md');
   copyInto(staging, 'LICENSE');
   for (const name of ['overlay.html', 'overlay.js', 'overlay.css', 'engine.js']) {
     copyInto(staging, `src/overlay/${name}`, `overlay/${name}`);
+  }
+  // Bundled virtual camera: binaries, full upstream source, licences, helper
+  // source, wrappers and build script. Object files (virtualcam/obj) stay out.
+  copyTree(staging, 'virtualcam/obs-studio');
+  copyTree(staging, 'virtualcam/bin');
+  for (const rel of [
+    'virtualcam/README.md',
+    'virtualcam/THIRD-PARTY-NOTICES.md',
+    'virtualcam/install-vcam.cmd',
+    'virtualcam/uninstall-vcam.cmd',
+    'virtualcam/status-vcam.cmd',
+    'virtualcam/writer/vcam-writer.cpp',
+    'virtualcam/setup/vcam-setup.cpp',
+    'scripts/build-virtualcam.ps1',
+    'docs/VIRTUALCAM.md',
+  ]) {
+    if (fs.existsSync(path.join(ROOT, rel))) copyInto(staging, rel);
   }
   const runtimePkg = {
     name: manifest.id,
@@ -127,7 +164,7 @@ async function main() {
   }
 
   const zipName = `${manifest.id}-${manifest.version}.zip`;
-  const zipPath = path.join(RELEASE_DIR, zipName);
+  const zipPath = path.join(releaseDir, zipName);
   fs.rmSync(zipPath, { force: true });
   const zip = new AdmZip();
   const files = walk(staging);
@@ -139,36 +176,43 @@ async function main() {
   const sha256 = crypto.createHash('sha256').update(fs.readFileSync(zipPath)).digest('hex');
   fs.writeFileSync(`${zipPath}.sha256`, `${sha256}  ${zipName}\n`);
 
-  const indexPath = path.join(ROOT, 'index.json');
-  let index = fs.existsSync(indexPath)
-    ? readJson(indexPath)
-    : { schemaVersion: 1, extensions: [] };
-  let entry = Array.isArray(index.extensions)
-    ? index.extensions.find((candidate) => candidate.id === manifest.id)
-    : null;
-  if (!entry) {
-    entry = {
-      id: manifest.id,
-      name: manifest.name,
-      description: manifest.description,
-      repo: 'GekkeTovie/sidetone-camera-fx',
-      releaseTag: `v${manifest.version}`,
-      asset: zipName,
-      sha256,
-    };
-    index = { schemaVersion: 1, extensions: [entry] };
-  } else {
-    entry.name = manifest.name;
-    entry.description = manifest.description;
-    entry.releaseTag = `v${manifest.version}`;
-    entry.asset = zipName;
-    entry.sha256 = sha256;
+  let index = null;
+  if (!PANEL_VARIANT) {
+    const indexPath = path.join(ROOT, 'index.json');
+    index = fs.existsSync(indexPath)
+      ? readJson(indexPath)
+      : { schemaVersion: 1, extensions: [] };
+    let entry = Array.isArray(index.extensions)
+      ? index.extensions.find((candidate) => candidate.id === manifest.id)
+      : null;
+    if (!entry) {
+      entry = {
+        id: manifest.id,
+        name: manifest.name,
+        description: manifest.description,
+        repo: 'GekkeTovie/sidetone-camera-fx',
+        releaseTag: `v${manifest.version}`,
+        asset: zipName,
+        sha256,
+      };
+      index = { schemaVersion: 1, extensions: [entry] };
+    } else {
+      entry.name = manifest.name;
+      entry.description = manifest.description;
+      entry.releaseTag = `v${manifest.version}`;
+      entry.asset = zipName;
+      entry.sha256 = sha256;
+    }
+    const indexCheck = validateIndex(index);
+    if (!indexCheck.ok) fail(`index.json is invalid:\n- ${indexCheck.errors.join('\n- ')}`);
+    fs.writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);
   }
-  const indexCheck = validateIndex(index);
-  if (!indexCheck.ok) fail(`index.json is invalid:\n- ${indexCheck.errors.join('\n- ')}`);
-  fs.writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);
 
-  const verify = verifyPackage(zipPath, { index, expectedVersion: manifest.version });
+  const verify = verifyPackage(zipPath, {
+    index: index ?? undefined,
+    expectedVersion: manifest.version,
+    allowPanel: PANEL_VARIANT,
+  });
   if (!verify.ok) fail(`package verification failed:\n- ${verify.errors.join('\n- ')}`);
 
   console.log(`[package] files: ${files.length}`);

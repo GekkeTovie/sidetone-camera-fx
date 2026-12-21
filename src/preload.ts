@@ -10,6 +10,7 @@ import type {
   CameraFxConfig,
   HostSnapshot,
   PlayResult,
+  VcamState,
 } from './contracts.js';
 
 type InvokeMethod =
@@ -27,7 +28,13 @@ type InvokeMethod =
   | 'refreshSidetone'
   | 'openOverlayPreview'
   | 'openExternal'
-  | 'getAppInfo';
+  | 'getAppInfo'
+  | 'getVcamState'
+  | 'refreshVcamStatus'
+  | 'installVcam'
+  | 'uninstallVcam'
+  | 'startVirtualCam'
+  | 'stopVirtualCam';
 
 function invoke<T>(method: InvokeMethod, ...args: unknown[]): Promise<T> {
   return ipcRenderer.invoke('camera-fx:invoke', method, args) as Promise<T>;
@@ -66,6 +73,12 @@ const api: CameraFxApi = {
   openOverlayPreview: () => invoke<void>('openOverlayPreview'),
   openExternal: (url: string) => invoke<void>('openExternal', url),
   getAppInfo: () => invoke<AppInfo>('getAppInfo'),
+  getVcamState: () => invoke<VcamState>('getVcamState'),
+  refreshVcamStatus: () => invoke<VcamState>('refreshVcamStatus'),
+  installVcam: () => invoke<VcamState>('installVcam'),
+  uninstallVcam: () => invoke<VcamState>('uninstallVcam'),
+  startVirtualCam: () => invoke<VcamState>('startVirtualCam'),
+  stopVirtualCam: () => invoke<VcamState>('stopVirtualCam'),
 };
 
 contextBridge.exposeInMainWorld('cameraFx', api);

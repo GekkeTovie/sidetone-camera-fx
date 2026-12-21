@@ -180,6 +180,7 @@ export class CameraEngine extends EventEmitter {
   private watchdog: NodeJS.Timeout | null = null;
   protected started = false;
   private wroteHostFile = false;
+  private directOutput = false;
 
   constructor(options: CameraEngineOptions) {
     super();
@@ -215,6 +216,20 @@ export class CameraEngine extends EventEmitter {
     }
 
     if (this.cleanPlateExists()) this.cleanPlateVersion = 1;
+  }
+
+  /**
+   * Direct virtual camera mode: the companion writes camera + overlay frames
+   * itself (no OBS Studio). Overlay actions then count as available even
+   * though OBS is not connected; freeze actions continue on the live camera.
+   */
+  setDirectOutput(active: boolean): void {
+    this.directOutput = Boolean(active);
+    this.emitSnapshot();
+  }
+
+  private actionsAvailable(): boolean {
+    return (this.obsConnected() && this.sceneReady) || this.directOutput;
   }
 
   // ------------------------------------------------------------------ lifecycle
@@ -862,7 +877,7 @@ export class CameraEngine extends EventEmitter {
     const active = this.gate.active();
     const decision = this.gate.canPlay(action.id, {
       hasCleanPlate: this.cleanPlateExists(),
-      hasObs: this.obsConnected() && this.sceneReady,
+      hasObs: this.actionsAvailable(),
       hasOverlay: this.overlayClients.size > 0,
     });
     if (!decision.allowed) {
@@ -1039,7 +1054,9 @@ export class CameraEngine extends EventEmitter {
     const needsFreeze = action.needsScreenshot && !decision.fallback;
     if (needsFreeze) {
       const source = this.config.obs.cameraSource;
-      if (!source) {
+      if (!source || !this.obsConnected() || !this.sceneReady) {
+        // Direct virtual camera mode has no OBS source to freeze; the overlay
+        // controller draws the effect over the live camera instead.
         screenshotFailed = true;
       } else {
         try {
@@ -1270,7 +1287,7 @@ export class CameraEngine extends EventEmitter {
     const active = this.gate.active();
     const decision = this.gate.canPlay(action.id, {
       hasCleanPlate: this.cleanPlateExists(),
-      hasObs: this.obsConnected() && this.sceneReady,
+      hasObs: this.actionsAvailable(),
       hasOverlay: this.overlayClients.size > 0,
     });
     if (!decision.allowed) {
@@ -1459,7 +1476,7 @@ export class CameraEngine extends EventEmitter {
     const active = this.gate.active();
     const decision = this.gate.canPlay(action.id, {
       hasCleanPlate: this.cleanPlateExists(),
-      hasObs: this.obsConnected() && this.sceneReady,
+      hasObs: this.actionsAvailable(),
       hasOverlay: this.overlayClients.size > 0,
       ...gateExtra,
     });

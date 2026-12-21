@@ -1,6 +1,9 @@
 # OBS Virtual Camera: how it works and whether to bundle it
 
-Status: research only, 2026-12-20. Nothing is built or bundled in this round.
+Status: research note from 20 December 2026; **implemented in Camera FX 0.5.0**.
+The chosen route, bundled contents, registration and real Windows evidence are in
+[VIRTUALCAM.md](VIRTUALCAM.md). This file keeps the original research and
+reasoning behind the choice.
 Sources were fetched from `obsproject/obs-studio` (`master`, 2026-12-20) and the
 OBS installer script from `obsproject/bouf` (`extra/nsis/mp-installer.nsi`,
 2026-12-20). Release information is for OBS Studio 33.0.3.

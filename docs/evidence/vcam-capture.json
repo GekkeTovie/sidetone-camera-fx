@@ -1,0 +1,13 @@
+{
+  "device": "OBS Virtual Camera",
+  "width": 1280,
+  "height": 720,
+  "fps": 15,
+  "framesTotal": 61,
+  "framesDuringAction": 42,
+  "action": "boss-intro",
+  "files": [
+    "vcam-live-camera.png",
+    "vcam-boss-intro-effect.png"
+  ]
+}

@@ -1,11 +1,10 @@
 {
   "id": "sidetone-camera-fx",
   "name": "Camera FX",
-  "version": "0.4.0",
-  "description": "OBS camera effects triggered by sounds",
+  "version": "0.5.0",
+  "description": "OBS camera effects triggered by sounds, with bundled OBS Virtual Camera source, filter and installer",
   "icon": "icon.png",
   "entry": "main.mjs",
-  "panel": "panel.html",
   "permissions": [
     {
       "name": "obs",
@@ -177,6 +176,13 @@
     },
     "additionalProperties": false
   },
+  "secrets": [
+    {
+      "name": "obs-password",
+      "title": "OBS WebSocket password",
+      "description": "Password for the OBS WebSocket server. Stored encrypted by SideTone; never written to settings or logs."
+    }
+  ],
   "soundSettings": {
     "type": "object",
     "title": "Camera effect for this sound",

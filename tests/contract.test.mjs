@@ -149,7 +149,7 @@ function contractContext(dir, overrides = {}) {
     secrets,
     context: {
       id: 'sidetone-camera-fx',
-      version: '0.4.0',
+      version: '0.5.0',
       directory: dir,
       dataDirectory: path.join(dir, 'extension-data'),
       settings: overrides.settings ?? {},
@@ -227,7 +227,7 @@ test('contract host reads the OBS password from the host secret store and handle
   try {
     const ctx = contractContext(dir, {
       settings: { obsUrl: `ws://127.0.0.1:${obs.port}` },
-      secrets: { obsPassword: 'host-secret' },
+      secrets: { 'obs-password': 'host-secret' },
     });
     await mod.onEnable(ctx.context);
 
@@ -237,12 +237,12 @@ test('contract host reads the OBS password from the host secret store and handle
     const readyState = posted.at(-1);
     assert.equal(readyState.type, 'state');
     assert.equal(readyState.payload.hasPassword, true);
-    assert.equal(readyState.payload.version, '0.4.0');
+    assert.equal(readyState.payload.version, '0.5.0');
     assert.match(readyState.payload.overlayUrl, /^http:\/\/127\.0\.0\.1:\d+\/overlay\.html\?token=/);
     assert.equal(readyState.payload.status.state, 'ready');
 
     assert.equal(await mod.onPanelMessage({ type: 'setObsPassword', payload: { password: 'new-secret' } }, panelContext), true);
-    assert.equal(ctx.secrets.get('obsPassword'), 'new-secret');
+    assert.equal(ctx.secrets.get('obs-password'), 'new-secret');
     assert.ok(posted.some((message) => message.type === 'notice' && message.payload?.kind === 'ok' && /stored/i.test(message.payload?.message)));
     assert.equal(posted.at(-1).payload.hasPassword, true);
 
@@ -251,7 +251,7 @@ test('contract host reads the OBS password from the host secret store and handle
       (error) => error.code === 'INVALID_CONFIG',
     );
     assert.equal(await mod.onPanelMessage({ type: 'clearObsPassword' }, panelContext), true);
-    assert.equal(ctx.secrets.has('obsPassword'), false);
+    assert.equal(ctx.secrets.has('obs-password'), false);
     assert.equal(posted.at(-1).payload.hasPassword, false);
     assert.equal(await mod.onPanelMessage({ type: 'unknown' }, panelContext), false);
     await mod.onDisable();
@@ -306,13 +306,13 @@ test('contract host runs a chosen test sound choice and the panel test action', 
   }
 });
 
-test('release manifest matches the branch contract: no unknown fields, panel and soundSettings schema', () => {
+test('release manifest matches upstream extensions-infrastructure 1.2.0: no panel field, secrets and soundSettings schema', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'sidetone-extension.json'), 'utf8'));
-  const allowed = ['id', 'name', 'version', 'description', 'icon', 'entry', 'panel', 'permissions', 'triggers', 'sounds', 'settings', 'soundSettings'];
+  const allowed = ['id', 'name', 'version', 'description', 'icon', 'entry', 'permissions', 'triggers', 'sounds', 'settings', 'soundSettings', 'secrets'];
   assert.deepEqual(Object.keys(manifest).filter((key) => !allowed.includes(key)), []);
   assert.equal(manifest.version, JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
-  assert.equal(manifest.panel, 'panel.html');
-  assert.ok(fs.existsSync(path.join(ROOT, manifest.panel)), 'panel file exists');
+  assert.equal('panel' in manifest, false, 'panel is a fork-only field; upstream 1.2.0 rejects it');
+  assert.ok(Array.isArray(manifest.secrets) && manifest.secrets.some((secret) => secret.name === 'obs-password'));
   assert.equal(manifest.settings.properties.obsPasswordFile, undefined);
   assert.equal(manifest.soundSettings.type, 'object');
   assert.equal(manifest.soundSettings.additionalProperties, false);

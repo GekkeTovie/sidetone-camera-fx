@@ -4,11 +4,11 @@
     {
       "id": "sidetone-camera-fx",
       "name": "Camera FX",
-      "description": "OBS camera effects triggered by sounds",
+      "description": "OBS camera effects triggered by sounds, with bundled OBS Virtual Camera source, filter and installer",
       "repo": "GekkeTovie/sidetone-camera-fx",
-      "releaseTag": "v0.4.0",
-      "asset": "sidetone-camera-fx-0.4.0.zip",
-      "sha256": "bad0fc26ec1080f81464557a087ffebc48fbb0de1b15b4c280c0045fc9adef76"
+      "releaseTag": "v0.5.0",
+      "asset": "sidetone-camera-fx-0.5.0.zip",
+      "sha256": "3a98013cf9fd24d027449eeaf814d385a9974b618c37b60b508f96e335b32cb3"
     }
   ]
 }

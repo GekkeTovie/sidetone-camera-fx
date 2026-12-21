@@ -11,12 +11,13 @@ import { fileURLToPath } from 'node:url';
 import { verifyPackage, summarizeVerification, safePackagePath } from './lib/package-verify.mjs';
 
 function parseArgs(argv) {
-  const args = { zip: '', index: '', sha256: '', version: '' };
+  const args = { zip: '', index: '', sha256: '', version: '', allowPanel: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--index') args.index = argv[++i] ?? '';
     else if (arg === '--sha256') args.sha256 = argv[++i] ?? '';
     else if (arg === '--version') args.version = argv[++i] ?? '';
+    else if (arg === '--allow-panel') args.allowPanel = true;
     else if (!arg.startsWith('--') && !args.zip) args.zip = arg;
     else throw new Error(`Unknown argument: ${arg}`);
   }
@@ -52,6 +53,7 @@ function main() {
     index,
     expectedSha256: args.sha256 || undefined,
     expectedVersion: args.version || undefined,
+    allowPanel: args.allowPanel,
   });
   console.log(summarizeVerification(result));
   process.exit(result.ok ? 0 : 1);
