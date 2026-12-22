@@ -1,0 +1,3 @@
+# TovieIT completion lessons
+
+- 2026-12-22 — Camera FX 0.6.0 (paneel, presets, groenscherm-sync). Trigger: panel messages were only tested through the in-repo mock and branch host; in the real Sidetone 1.2.0 window, opening the panel while the extension was off dropped messages after enable, and state pushes overwrote action notices. Next time: run the real desktop app panel early against mock OBS before visual polish, give panel actions a visible timeout/off guard, and keep action notices sticky above later state pushes. Evidence: `docs/evidence/_app-panel-evidence.json`, `tests/contract.test.mjs`, `panel.html` reply timer and notice hold.
