@@ -23,6 +23,11 @@
     cleanplate: 'Clean plate',
   };
   const MAX_LOG_LINES = 200;
+  const PRESET_TEMPLATES = [
+    { id: 'green-screen-pop', name: 'Green screen pop', text: 'GREEN SCREEN', subtext: '', style: 'green', background: 'green', color: '#ffffff', accent: '#07130d', durationMs: 2000, offsetMs: 0 },
+    { id: 'stream-banner', name: 'Stream banner', text: 'NOW PLAYING', subtext: 'A new moment starts', style: 'banner', background: 'dark', color: '#fff3d6', accent: '#f2a43a', durationMs: 2200, offsetMs: 0 },
+    { id: 'gold-lower-third', name: 'Gold lower third', text: 'HELLO CHAT', subtext: 'Thanks for watching', style: 'badge', background: 'transparent', color: '#fff7e6', accent: '#ffb347', durationMs: 2600, offsetMs: 0 },
+  ];
 
   const state = {
     snapshot: null,
@@ -33,6 +38,7 @@
     tab: 'overview',
     renderPending: false,
     flashPrompt: null,
+    presetId: '',
   };
 
   let els = {};
@@ -152,6 +158,38 @@
   function bindingsWithout(soundId) {
     const bindings = state.snapshot?.config?.bindings || [];
     return bindings.filter((entry) => entry.soundId !== soundId);
+  }
+
+  function slugifyPreset(value) {
+    return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'my-effect';
+  }
+
+  function uniquePresetId(desired, presets, exceptId = '') {
+    const base = slugifyPreset(desired);
+    const taken = new Set((presets || []).filter((entry) => entry.id !== exceptId).map((entry) => entry.id));
+    if (!taken.has(base)) return base;
+    for (let n = 2; n < 1000; n += 1) if (!taken.has(`${base.slice(0, 36)}-${n}`)) return `${base.slice(0, 36)}-${n}`;
+    return `${base.slice(0, 32)}-${Date.now().toString(36)}`;
+  }
+
+  function normalizePresetDraft(raw) {
+    const cleanText = (value, max) => String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+    const style = raw.style === 'badge' || raw.style === 'green' ? raw.style : 'banner';
+    const background = style === 'green' ? 'green' : raw.background === 'green' || raw.background === 'transparent' ? raw.background : 'dark';
+    const name = cleanText(raw.name, 40) || 'My effect';
+    const hex = (value, fallback) => (/^#[0-9a-fA-F]{6}$/.test(String(value || '')) ? String(value).toLowerCase() : fallback);
+    return {
+      id: slugifyPreset(raw.id || name),
+      name,
+      text: cleanText(raw.text, 48),
+      subtext: cleanText(raw.subtext, 80),
+      style,
+      background,
+      color: hex(raw.color, '#fff3d6'),
+      accent: hex(raw.accent, '#f2a43a'),
+      durationMs: Math.round(clamp(raw.durationMs, 300, 15000, 2200)),
+      offsetMs: Math.round(clamp(raw.offsetMs, -500, 500, 0)),
+    };
   }
 
   // ------------------------------------------------------------------ chrome
@@ -709,30 +747,55 @@
 
   // ---------------------------------------------------------------- bindings
 
-  function actionSelect(soundId, currentActionId) {
+  function saveBinding(soundId, actionId, preset) {
+    const next = bindingsWithout(soundId);
+    if (actionId) {
+      const cleanPreset = actionId === 'custom' && typeof preset === 'string' && preset ? slugifyPreset(preset) : '';
+      next.push({ soundId, actionId, ...(cleanPreset ? { preset: cleanPreset } : {}) });
+    }
+    void run(async () => {
+      await api.updateConfig({ bindings: next });
+      toast(actionId ? `Linked to ${actionId === 'custom' ? `Custom Effect (${preset || 'no preset'})` : actionName(actionId)}.` : 'Binding removed.', 'ok');
+    });
+  }
+
+  function actionSelect(soundId, currentActionId, currentPreset) {
+    const presets = state.snapshot?.config?.presets || [];
     const select = h('select', {
       'aria-label': `Action for sound ${soundId}`,
       dataset: { action: 'bind-sound', soundId },
       onchange: (event) => {
         const value = event.target.value;
-        const next = bindingsWithout(soundId);
-        if (value) next.push({ soundId, actionId: value });
-        void run(async () => {
-          await api.updateConfig({ bindings: next });
-          toast(value ? `Linked to ${actionName(value)}.` : 'Binding removed.', 'ok');
-        });
+        const firstPreset = presets[0]?.id || '';
+        saveBinding(soundId, value, value === 'custom' ? firstPreset : '');
       },
     });
     select.append(h('option', { value: '', selected: !currentActionId }, 'No action (sound only)'));
     for (const action of state.snapshot.actions.slice().sort((a, b) => a.number - b.number)) {
       select.append(h('option', { value: action.id, selected: currentActionId === action.id }, `${String(action.number).padStart(2, '0')} · ${action.name}`));
     }
+    select.append(h('option', { value: 'custom', selected: currentActionId === 'custom' }, presets.length ? 'Custom Effect (your preset)' : 'Custom Effect (add a preset in Settings first)'));
+    void currentPreset;
+    return select;
+  }
+
+  function presetSelect(soundId, currentPreset) {
+    const presets = state.snapshot?.config?.presets || [];
+    const select = h('select', {
+      'aria-label': `Custom preset for sound ${soundId}`,
+      dataset: { action: 'bind-preset', soundId },
+      onchange: (event) => saveBinding(soundId, 'custom', event.target.value),
+    });
+    if (!presets.length) select.append(h('option', { value: '' }, 'No presets yet'));
+    for (const preset of presets) {
+      select.append(h('option', { value: preset.id, selected: currentPreset === preset.id }, `${preset.name} (${preset.id})`));
+    }
     return select;
   }
 
   function renderBindings(snap) {
     const bindings = snap.config.bindings || [];
-    const boundBySound = new Map(bindings.map((entry) => [entry.soundId, entry.actionId]));
+    const boundBySound = new Map(bindings.map((entry) => [entry.soundId, entry]));
     const sounds = snap.sounds || [];
     const known = new Set(sounds.map((sound) => sound.id));
     const deck = snap.deck;
@@ -747,7 +810,9 @@
     const extraIds = [...new Set([...usedDeckIds, ...boundBySound.keys()])].filter((id) => !known.has(id));
 
     const boundRows = sounds.map((sound) => {
-      const actionId = boundBySound.get(sound.id) || '';
+      const binding = boundBySound.get(sound.id) || null;
+      const actionId = binding?.actionId || '';
+      const presetId = binding?.preset || '';
       return h(
         'div',
         { class: 'binding-row' },
@@ -756,7 +821,8 @@
           h('span', { class: 'sound-id', text: sound.id }),
         ),
         h('span', { class: 'binding-arrow', text: '→' }),
-        actionSelect(sound.id, actionId),
+        actionSelect(sound.id, actionId, presetId),
+        actionId === 'custom' ? presetSelect(sound.id, presetId) : null,
         h('div', { class: 'btn-row' },
           actionId
             ? h('button', {
@@ -784,7 +850,9 @@
     });
 
     const extraRows = extraIds.map((id) => {
-      const actionId = boundBySound.get(id) || '';
+      const binding = boundBySound.get(id) || null;
+      const actionId = binding?.actionId || '';
+      const presetId = binding?.preset || '';
       return h(
         'div',
         { class: 'unbound-row' },
@@ -792,7 +860,8 @@
           h('strong', { text: known.has(id) ? `Sound ${id}` : 'Not in library' }),
           h('span', { class: 'sound-id', text: id }),
         ),
-        actionSelect(id, actionId),
+        actionSelect(id, actionId, presetId),
+        actionId === 'custom' ? presetSelect(id, presetId) : null,
         actionId
           ? h('button', {
               class: 'btn btn-small',
@@ -812,7 +881,7 @@
         h('div', { class: 'section-head' },
           h('div', null,
             h('h2', { class: 'section-title', text: 'Bindings' }),
-            h('p', { class: 'section-lede', text: 'Link a SideTone sound to one camera action. A sound has one action; without a binding the deck key behaves as before: sound only. Bindings live in camera-effects.json, not in library.json or deck.json.' }),
+            h('p', { class: 'section-lede', text: 'Link a SideTone sound to one camera action. A sound has one action; without a binding the deck key behaves as before: sound only. Bindings and custom presets live in camera-effects.json, not in library.json or deck.json.' }),
           ),
           h('div', { class: 'section-actions' },
             h('button', {
@@ -838,6 +907,135 @@
             h('div', { class: 'unbound-list' }, extraRows),
           )
         : null,
+    );
+  }
+
+  // ---------------------------------------------------------------- presets
+
+  function renderPresetSection(snap) {
+    const presets = snap.config.presets || [];
+    if (!presets.some((preset) => preset.id === state.presetId)) state.presetId = presets[0]?.id || '';
+    const selected = presets.find((preset) => preset.id === state.presetId) || null;
+
+    async function savePresets(next, nextId, message) {
+      state.presetId = nextId || '';
+      await api.updateConfig({ presets: next });
+      toast(message, 'ok');
+    }
+
+    function addTemplate(template) {
+      const id = uniquePresetId(template.id, presets);
+      const draft = normalizePresetDraft({ ...template, id });
+      void run(() => savePresets([...presets, draft], id, `Preset "${draft.name}" added.`));
+    }
+
+    const listControl = presets.length
+      ? h('div', { class: 'field field-wide' },
+          h('label', { for: 'cp-preset-select', text: 'Choose a preset to edit' }),
+          (() => {
+            const select = h('select', {
+              id: 'cp-preset-select',
+              onchange: (event) => {
+                state.presetId = event.target.value;
+                renderAll(true);
+              },
+            });
+            for (const preset of presets) {
+              select.append(h('option', { value: preset.id, selected: preset.id === state.presetId }, `${preset.name} (${preset.id}) · ${preset.style} · ${fmtSeconds(preset.durationMs)}`));
+            }
+            return select;
+          })(),
+        )
+      : h('p', { class: 'empty-note', text: 'No presets yet in camera-effects.json. Add an example below, or use the SideTone panel (My effects) for a live visual editor.' });
+
+    let editor = null;
+    if (selected) {
+      editor = h('form', {
+        onsubmit: (event) => {
+          event.preventDefault();
+          const f = event.target.elements;
+          const draft = normalizePresetDraft({
+            id: selected.id,
+            name: f.cpName.value,
+            text: f.cpText.value,
+            subtext: f.cpSubtext.value,
+            style: f.cpStyle.value,
+            background: f.cpBackground.value,
+            color: f.cpColor.value,
+            accent: f.cpAccent.value,
+            durationMs: f.cpDuration.value,
+            offsetMs: f.cpOffset.value,
+          });
+          const next = presets.map((entry) => (entry.id === selected.id ? draft : entry));
+          void run(() => savePresets(next, draft.id, 'Preset saved in camera-effects.json.'));
+        },
+        onchange: (event) => {
+          if (event.target && event.target.name === 'cpStyle') {
+            const bg = event.target.form.elements.cpBackground;
+            if (bg) bg.disabled = event.target.value === 'green';
+          }
+        },
+      },
+        h('fieldset', null,
+          h('legend', { text: 'Custom effect preset' }),
+          h('p', { class: 'fieldset-note', text: 'Stored in camera-effects.json and drawn by the same overlay engine as the SideTone panel. Text is plain text; colours are #rrggbb; values are clamped. Pick this preset in Bindings with Custom Effect.' }),
+          h('div', { class: 'form-grid' },
+            field('Name', h('input', { id: 'cp-name', name: 'cpName', type: 'text', maxlength: '40', value: selected.name }), 'Up to 40 characters.'),
+            field('Headline text', h('input', { id: 'cp-text', name: 'cpText', type: 'text', maxlength: '48', value: selected.text || '' }), 'Plain text only.'),
+            field('Small second line', h('input', { id: 'cp-subtext', name: 'cpSubtext', type: 'text', maxlength: '80', value: selected.subtext || '' }), 'Optional.'),
+            field('Layout', h('select', { id: 'cp-style', name: 'cpStyle' },
+              h('option', { value: 'banner', selected: selected.style === 'banner' }, 'Banner'),
+              h('option', { value: 'badge', selected: selected.style === 'badge' }, 'Lower third badge'),
+              h('option', { value: 'green', selected: selected.style === 'green' }, 'Green screen'),
+            ), 'Green screen uses the exact chroma key #00b140.'),
+            field('Background', h('select', { id: 'cp-background', name: 'cpBackground', disabled: selected.style === 'green' },
+              h('option', { value: 'dark', selected: selected.background === 'dark' }, 'Dark stage'),
+              h('option', { value: 'green', selected: selected.background === 'green' }, 'Chroma green'),
+              h('option', { value: 'transparent', selected: selected.background === 'transparent' }, 'Transparent over camera'),
+            ), 'The Green screen layout always uses chroma green.'),
+            field('Text colour', h('input', { id: 'cp-color', name: 'cpColor', type: 'color', value: selected.color || '#fff3d6' }), 'Hex colour.'),
+            field('Accent colour', h('input', { id: 'cp-accent', name: 'cpAccent', type: 'color', value: selected.accent || '#f2a43a' }), 'Hex colour.'),
+            field('Duration (ms)', h('input', { id: 'cp-duration', name: 'cpDuration', type: 'number', min: '300', max: '15000', step: '50', value: String(selected.durationMs) }), '300 to 15000 ms.'),
+            field('Timing offset (ms)', h('input', { id: 'cp-offset', name: 'cpOffset', type: 'number', min: '-500', max: '500', step: '10', value: String(selected.offsetMs) }), 'Negative hits sooner, positive starts later.'),
+          ),
+        ),
+        h('div', { class: 'btn-row' },
+          h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save preset'),
+          h('button', {
+            class: 'btn btn-ghost',
+            type: 'button',
+            onclick: () => {
+              const id = uniquePresetId(`${selected.id}-copy`, presets);
+              const draft = normalizePresetDraft({ ...selected, id, name: `${selected.name} copy`.slice(0, 40) });
+              void run(() => savePresets([...presets, draft], id, 'Preset duplicated.'));
+            },
+          }, 'Duplicate'),
+          h('button', {
+            class: 'btn btn-danger',
+            type: 'button',
+            onclick: () => {
+              const next = presets.filter((entry) => entry.id !== selected.id);
+              void run(() => savePresets(next, next[0]?.id || '', 'Preset deleted.'));
+            },
+          }, 'Delete preset'),
+        ),
+      );
+    }
+
+    return h('section', { class: 'section' },
+      h('div', { class: 'section-head' },
+        h('div', null,
+          h('h2', { class: 'section-title', text: 'Custom effects' }),
+          h('p', { class: 'section-lede', text: 'Your own effects, stored as presets in camera-effects.json next to your bindings. The shared overlay engine draws them; the SideTone panel has the same presets with a live preview and the full guided route.' }),
+        ),
+        h('div', { class: 'section-actions' },
+          h('button', { class: 'btn btn-small', type: 'button', onclick: () => addTemplate(PRESET_TEMPLATES[0]) }, 'Add green screen example'),
+          h('button', { class: 'btn btn-small', type: 'button', onclick: () => addTemplate(PRESET_TEMPLATES[1]) }, 'Add banner example'),
+        ),
+      ),
+      h('p', { class: 'panel-note', text: 'For the green screen layout, add a Chroma Key filter to the OBS Browser Source with key colour #00b140. The overlay fills the frame with that exact solid green for the whole effect; the filter step stays in OBS.' }),
+      listControl,
+      editor,
     );
   }
 
@@ -960,7 +1158,7 @@
     const infoList = h(
       'dl',
       { class: 'info-list' },
-      h('dt', { text: 'Version' }), h('dd', { text: info?.version || '0.5.1' }),
+      h('dt', { text: 'Version' }), h('dd', { text: info?.version || '0.6.0' }),
       h('dt', { text: 'Data folder' }), h('dd', { text: info?.homeDir || '–' }),
       h('dt', { text: 'Overlay URL' }), h('dd', { text: info?.overlayUrl || '–' }),
       h('dt', { text: 'SideTone data folder' }), h('dd', { text: info?.sidetoneDataDir || '–' }),
@@ -980,6 +1178,7 @@
         ),
         form,
       ),
+      renderPresetSection(snap),
       h('section', { class: 'section' },
         h('div', { class: 'section-head' },
           h('div', null,

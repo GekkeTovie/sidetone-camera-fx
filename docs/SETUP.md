@@ -1,7 +1,7 @@
 # Installation and setup
 
 This guide covers the SideTone extension (main path), the bundled virtual camera, the
-optional OBS setup, and the standalone companion app. Camera FX 0.5.1 targets upstream
+optional OBS setup, and the standalone companion app. Camera FX 0.6.0 targets upstream
 `Dolfijn004/Sidetone` `extensions-infrastructure` @ `ff890bc` (v1.2.0): `onEnable(context)`
 with `context.secrets.get`, `onDisable()`, `onSignal(signal, { choice, test,
 secrets, ... })` and, when the host supports the panel, `onPanelMessage(message,
@@ -31,11 +31,11 @@ npm install
 npm run build
 npm test
 npm run package:release
-node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.1.zip --index index.json --version 0.5.1
+node scripts/verify-package.mjs release/sidetone-camera-fx-0.6.0.zip --index index.json --version 0.6.0
 ```
 
-`npm run package:release` writes `release/sidetone-camera-fx-0.5.1.zip`,
-`release/sidetone-camera-fx-0.5.1.zip.sha256` and updates the sha256 in root
+`npm run package:release` writes `release/sidetone-camera-fx-0.6.0.zip`,
+`release/sidetone-camera-fx-0.6.0.zip.sha256` and updates the sha256 in root
 `index.json`.
 
 ### 2. Install in SideTone (upstream `extensions-infrastructure` or PR #25 branch)
@@ -64,8 +64,12 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.1.zip --index ind
    schema, the **Secrets** form (declared `obs-password`), the **Per sound** section
    built from `soundSettings`, and the log section. On the panel-capable PR branch (or
    old fork), the panel variant also shows the sandboxed Camera FX panel (`panel.html`:
-   live status, overlay URL, Test action, clean plate capture, OBS password set/clear,
-   virtual camera status/install/uninstall).
+   seven-step route: Start, Effects, My effects (custom presets with live preview),
+   Sound sync, Virtual camera, collapsed Advanced and Activity). The panel also handles
+   overlay URL copy, Test action, clean plate capture, OBS password set/clear and
+   virtual camera status/install/uninstall. Change host settings and Per sound choices
+   in the forms above the panel; the panel cannot write them and does not receive the
+   full sound library.
 
 ### 3. OBS preparation
 
@@ -93,10 +97,11 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.1.zip --index ind
   Flashbang opt-in and limits, max duration, overlay timing offset, clean plate file,
   auto-start virtual camera, boss name, Test button fallback action).
 - Per-sound choices live in `choicesByExtensionId['sidetone-camera-fx'][soundId]` and
-  are flat `soundSettings` values: `{ action, durationMs, flashOpacity, flashPulses,
-  hideSeconds, bossName, "censoredBox.x/y/w/h" }`. No choice means the sound does
-  nothing. Use **Per sound** in the detail view: tick **Use for this sound**, choose
-  one of the 16 actions and the extra fields.
+  are flat `soundSettings` values: `{ action, preset, overlayOffsetMs, durationMs,
+  flashOpacity, flashPulses, hideSeconds, bossName, "censoredBox.x/y/w/h" }`. No choice
+  means the sound does nothing. Use **Per sound** in the detail view: tick **Use for
+  this sound**, choose one of the 16 actions or **Custom Effect**, fill the extra
+  fields and save.
 - The **Test** button sends `soundId: "test"` with `choice: null` and `test: true`
   when no Test sound is picked; Camera FX runs the action in the `testAction` setting
   (default `element-of-surprise`). Pick a library sound with a saved choice in the Test
@@ -105,7 +110,30 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.1.zip --index ind
   notice.
 - Secrets stay local in the host secret store and never go into a soundpack or profile.
 
-### 5. Clean plate and testing
+### 5. Make your own effect and link it
+
+1. Open the Camera FX panel and choose **My effects**. Pick an example or **New**.
+2. Edit the name, headline, second line, layout, background, colours, duration and
+   timing offset. The preview loops in the panel. **Test on overlay** shows the same
+   values in OBS.
+3. Press **Save preset**. The preset is written to `camera-fx-presets.json` in the
+   extension data folder. Press **Copy code** to get its preset code (for example
+   `party-pop`).
+4. In SideTone's **Per sound** form above the panel, tick **Use for this sound**, choose
+   **Custom Effect**, paste the code in **Custom preset code**, optionally fill **Visual
+   timing offset** (-500 to 500 ms) and save.
+5. Press the host **Test** button or play the sound. The Activity and Sound sync tabs
+   show the recent sound with its chosen Custom Effect and a **Test sound** button.
+
+For a chroma green screen: choose the **Green screen** layout or the Green screen pop
+example. The overlay fills the whole frame with exact solid `#00b140` for the duration
+and clears with the effect. In OBS select the Browser Source `SideTone Camera FX
+Overlay`, open **Filters**, add **Chroma Key**, set **Key Color** to `#00b140` (the green
+chip in the panel's Sound sync tab shows the value). The addon cannot safely add OBS
+filters because the allowed OBS requests exclude filter changes; that step stays in
+OBS. No per-sound choice or preset is written into `library.json`.
+
+### 5b. Clean plate and testing
 
 1. Contract mode uses the host data folder `extension-data/sidetone-camera-fx/`
    (`context.dataDirectory`). Without a clean plate file under `assets/`, disappear
@@ -227,3 +255,14 @@ settings form and again in the runtime/engine.
 
 More: [TESTING.md](TESTING.md), [ACTIONS.md](ACTIONS.md), [SECURITY.md](SECURITY.md),
 [SHELL-CONTRACT.md](SHELL-CONTRACT.md).
+
+
+## C. Standalone companion: presets in `camera-effects.json`
+
+The companion uses the same engine and overlay. Custom presets are stored under
+`presets` in `camera-effects.json` next to `bindings`. Under **Settings -> Custom
+effects** you can add the green-screen or banner example, edit or duplicate a preset
+(name, text, style, background, colours, duration 300-15000 ms, offset -500..500 ms)
+and save or delete it. Under **Bindings**, choose **Custom Effect (your preset)** and a
+preset code for a sound; the binding stores `preset` and the shared engine resolves it
+exactly like the extension. Negative preset offsets use the same `advanceMs` path.

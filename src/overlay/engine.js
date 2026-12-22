@@ -284,14 +284,15 @@
       if (generationCounter !== gen) return;
       if (socketClosed) return;
       active = data;
-      data.startedAt = now();
+      data.startedAt = now() - data.advanceMs;
       data.endsAt = data.startedAt + data.durationMs;
       data.doneSent = false;
       data.frameHandle = null;
-      data.timerDone = setTimer(() => finish(gen), data.durationMs);
+      const remainingMs = Math.max(1, data.durationMs - data.advanceMs);
+      data.timerDone = setTimer(() => finish(gen), remainingMs);
       data.timerDead = setTimer(
         () => finish(gen),
-        Math.min(data.durationMs, maxDurationMs) + deadManGraceMs,
+        Math.min(remainingMs, Math.max(1, maxDurationMs - data.advanceMs)) + deadManGraceMs,
       );
       emit({ type: 'started', id: data.id });
       renderNow(gen);
@@ -315,11 +316,13 @@
       cancelPrepared();
 
       const gen = ++generationCounter;
+      const advanceMs = clamp(Math.round(finite(Number(message.advanceMs), 0)), 0, Math.max(0, source.durationMs - 1));
       const data = {
         id: source.id,
         actionId: source.actionId,
         number: source.number,
         durationMs: source.durationMs,
+        advanceMs,
         params: source.params,
         bossName: source.bossName,
         fallback: source.fallback,

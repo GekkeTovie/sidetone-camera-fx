@@ -8,7 +8,7 @@
       "repo": "GekkeTovie/sidetone-test-echo",
       "releaseTag": "v0.1.0",
       "asset": "sidetone-test-echo-0.1.0.zip",
-      "sha256": "79d78f62ae66cf4377ff28451b1df54564b2f6a8191c1aa8bc601a763a152145"
+      "sha256": "65dd04c4561868aa50129e0b48c7621ffb643717461da85744bde4bea78d09df"
     },
     {
       "id": "sidetone-test-invalid",
@@ -17,16 +17,16 @@
       "repo": "GekkeTovie/sidetone-test-invalid",
       "releaseTag": "v0.1.0",
       "asset": "sidetone-test-invalid-0.1.0.zip",
-      "sha256": "642378c4a1b91b6594e13a8ce7e3df3f124bb2b72fc2a1cda38b7f2979df33e0"
+      "sha256": "763941225eb9e8d8cd1f051fb0911e797b5604bf8352de03046349a15c75b958"
     },
     {
       "id": "sidetone-camera-fx",
       "name": "Camera FX",
       "description": "OBS camera effects triggered by sounds, with bundled OBS Virtual Camera source, filter and installer",
       "repo": "GekkeTovie/sidetone-camera-fx",
-      "releaseTag": "v0.5.1",
-      "asset": "sidetone-camera-fx-0.5.1.zip",
-      "sha256": "db582a718b4a7022dc502e5a9c1a6b2f7fece53960ffd084a47706ea10e4aa54"
+      "releaseTag": "v0.6.0",
+      "asset": "sidetone-camera-fx-0.6.0.zip",
+      "sha256": "31d19465e073e3d3b9b610c242760f7b6393b8ab59f40c2ffc20827023ed520b"
     }
   ]
 }

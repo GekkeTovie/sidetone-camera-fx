@@ -87,7 +87,7 @@ Only the branch fields are allowed; unknown fields make the package invalid
 {
   "id": "sidetone-camera-fx",
   "name": "Camera FX",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "OBS camera effects triggered by sounds",
   "icon": "icon.png",
   "entry": "main.mjs",
@@ -104,10 +104,22 @@ Only the branch fields are allowed; unknown fields make the package invalid
 ```
 
 `soundSettings.properties` uses the flat keys the branch form supports:
-`action` (enum of the 16 action ids, default `element-of-surprise`), `durationMs`
-(optional, no default), `flashOpacity`, `flashPulses`, `hideSeconds`, `bossName`,
-`censoredBox.x`, `censoredBox.y`, `censoredBox.w`, `censoredBox.h`. A saved choice is
+`action` (enum of the 16 action ids plus `custom`, default `element-of-surprise`),
+`preset` (string, max 40 characters, preset code for Custom Effect), `overlayOffsetMs`
+(optional integer -500..500, no default), `durationMs` (optional, no default),
+`flashOpacity`, `flashPulses`, `hideSeconds`, `bossName`, `censoredBox.x`,
+`censoredBox.y`, `censoredBox.w`, `censoredBox.h`. A saved choice is
 one flat object, for example:
+
+```json
+{
+  "action": "custom",
+  "preset": "party-pop",
+  "overlayOffsetMs": -150
+}
+```
+
+Built-in action example:
 
 ```json
 {
@@ -307,6 +319,37 @@ node scripts/local-install-test.mjs
 SIDETONE_BRANCH_DIR="C:/Users/TovieIT/PC Chats/Sidetone" node scripts/sidetone-branch-host-test.mjs
 ```
 
-Results on 20 December 2026: `npm test` 111 pass; local shell simulation 53 pass; host
-branch (`feat/extensions-panel-secrets` @ `7007464`) 60 pass. Evidence:
-`dev/local-install-test-output.txt`, `dev/branch-host-test-output.txt`.
+Results on 22 December 2026 for 0.6.0: `npm test` 118 pass; real Sidetone 1.2.0
+desktop branch host test 64 pass (script also supports the old fork host); real-app
+panel check in `.test-profile` saved a preset and sent a `custom` cue to the overlay.
+Evidence: `dev/local-install-test-output.txt`, `dev/branch-host-test-output.txt`,
+`docs/evidence/_app-panel-evidence.json`.
+
+
+## Panel 0.6.0 (`panel.html`)
+
+The panel stays one self-contained HTML file (about 104 KB, limit 512 KB) with inline
+CSS/JS, no external scripts, stylesheets or URLs. The host serves it on
+`sidetone-panel://sidetone-camera-fx/panel.html` with the strict CSP and relays JSON
+messages. All previous messages still work.
+
+`state` messages now also carry `settings` (the flat extension settings), `presets`
+(saved `CustomPreset` list) and `activity` (the last log entries). Panel messages:
+
+| Message | Payload | Result |
+|---|---|---|
+| `ready`, `refresh` | none | Sends fresh `state` |
+| `test` | `{ actionId? }` | Runs `testAction` or the given built-in action |
+| `testPreset` | `{ preset }` | Normalizes the draft and runs `Custom Effect` on the overlay with those values |
+| `savePreset` | `{ preset }` | Validates, clamps, saves to `camera-fx-presets.json`, updates the engine and state; same id updates in place, new id is made unique, max 40 presets |
+| `deletePreset` | `{ id }` | Removes the saved preset and updates file, engine and state |
+| `testSound` | `{ soundId }` | Tests the saved choice for a recent sound through the runtime |
+| `vcamStatus`, `vcamRefresh`, `vcamInstall`, `vcamUninstall` | none | Virtual camera status and actions |
+| `captureCleanPlate`, `panic` | none | Clean plate capture or immediate overlay clear |
+| `setObsPassword`, `clearObsPassword` | `{ password }` | Host secret store and OBS reconnect |
+
+Presets are stored as `{ "version": 1, "presets": [...] }` in
+`<dataDirectory>/camera-fx-presets.json`. The engine's `OverlayStartMessage` accepts an
+optional `advanceMs` for negative timing; the overlay subtracts it from `startedAt` and
+shortens both the normal and dead-man timers. The companion stores the same presets in
+`camera-effects.json` under `presets` and binding entries may add `preset`.

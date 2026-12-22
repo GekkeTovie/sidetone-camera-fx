@@ -20,6 +20,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type {
   ActionId,
+  CustomPreset,
   ExtensionLogEntry,
   ExtensionPermission,
   ExtensionStatusReport,
@@ -31,6 +32,14 @@ import type {
   VcamStatus,
 } from '../contracts.js';
 import { isActionId } from '../core/actions.js';
+import {
+  MAX_PRESETS,
+  loadPresets,
+  normalizeCustomPreset,
+  normalizePresetList,
+  savePresets,
+  uniquePresetId,
+} from '../core/presets.js';
 import { getVcamStatus, runVcamAction } from '../vcam/setup.js';
 import { CameraFxExtensionRuntime } from './runtime.js';
 import type { ShellAdapter } from './shell-adapter.js';
@@ -150,6 +159,7 @@ type Controller = {
   log: LogSink;
   hasPassword: boolean;
   vcam: VcamStatus | null;
+  presets: CustomPreset[];
   panelPost: ((message: unknown) => boolean) | null;
 };
 
@@ -226,6 +236,9 @@ function panelStateFor(controller: Controller): HostPanelState {
     hasPassword: controller.hasPassword,
     testAction: controller.settings.testAction,
     vcam: controller.vcam,
+    settings: { ...controller.settings },
+    presets: controller.presets,
+    activity: controller.runtime.getLog(),
   };
 }
 
@@ -344,6 +357,7 @@ export async function onEnable(
     log: sink,
     hasPassword: (await readObsPasswordSecret(context)) !== null,
     vcam: null,
+    presets: loadPresets(dataDir),
     panelPost: null,
   };
   const shell = createShell(
@@ -357,7 +371,10 @@ export async function onEnable(
       sendPanelState(controller);
     },
   );
-  const runtime = new CameraFxExtensionRuntime(shell, { overlayDir: path.join(directory, 'overlay') });
+  const runtime = new CameraFxExtensionRuntime(shell, {
+    overlayDir: path.join(directory, 'overlay'),
+    presets: controller.presets,
+  });
   controller.runtime = runtime;
   active = controller;
 
@@ -497,12 +514,13 @@ export async function onPanelMessage(
       try {
         await runVcamAction(controller.directory, 'install');
         controller.vcam = await getVcamStatus(controller.directory);
+        sendPanelState(controller);
         sendPanelNotice(controller, 'Virtual camera installed. Restart apps that already listed cameras.', 'ok');
       } catch (error) {
         controller.vcam = await getVcamStatus(controller.directory);
+        sendPanelState(controller);
         sendPanelNotice(controller, `Virtual camera install failed: ${errorText(error)}`, 'error');
       }
-      sendPanelState(controller);
       return true;
     }
 
@@ -510,12 +528,13 @@ export async function onPanelMessage(
       try {
         await runVcamAction(controller.directory, 'uninstall');
         controller.vcam = await getVcamStatus(controller.directory);
+        sendPanelState(controller);
         sendPanelNotice(controller, 'Virtual camera unregistered and removed.', 'ok');
       } catch (error) {
         controller.vcam = await getVcamStatus(controller.directory);
+        sendPanelState(controller);
         sendPanelNotice(controller, `Virtual camera removal failed: ${errorText(error)}`, 'error');
       }
-      sendPanelState(controller);
       return true;
     }
 
@@ -524,23 +543,120 @@ export async function onPanelMessage(
         ? payload.actionId
         : controller.settings.testAction;
       const result = await controller.runtime.testTrigger({ actionId });
+      sendPanelState(controller);
       sendPanelNotice(
         controller,
         result.message || (result.accepted ? 'Test action started.' : 'Test action failed.'),
         result.accepted ? 'ok' : 'error',
       );
+      return result.accepted;
+    }
+
+    case 'testPreset': {
+      const draft = normalizeCustomPreset(payload.preset);
+      if (!draft) {
+        sendPanelNotice(controller, 'That preset is not valid. Check the name, colours and timing.', 'error');
+        return false;
+      }
+      const result = await controller.runtime.testChoice({
+        actionId: 'custom',
+        options: {
+          preset: draft.id,
+          customPreset: draft,
+          durationMs: draft.durationMs,
+          overlayOffsetMs: draft.offsetMs,
+        },
+      });
       sendPanelState(controller);
+      sendPanelNotice(
+        controller,
+        result.message || (result.accepted ? 'Preset test started.' : 'Preset test failed.'),
+        result.accepted ? 'ok' : 'error',
+      );
+      return result.accepted;
+    }
+
+    case 'savePreset': {
+      const rawPreset = isRecord(payload.preset) ? payload.preset : null;
+      const normalized = normalizeCustomPreset(rawPreset);
+      if (!rawPreset || !normalized) {
+        sendPanelNotice(controller, 'That preset is not valid. Check the name, colours and timing.', 'error');
+        return false;
+      }
+      const requestedId = typeof rawPreset.id === 'string' && rawPreset.id.trim() ? normalized.id : '';
+      const next = controller.presets.slice();
+      const existingIndex = requestedId ? next.findIndex((entry) => entry.id === requestedId) : -1;
+      if (existingIndex >= 0) {
+        next[existingIndex] = normalized;
+      } else {
+        if (next.length >= MAX_PRESETS) {
+          sendPanelNotice(controller, `You can keep at most ${MAX_PRESETS} presets. Delete one first.`, 'error');
+          return false;
+        }
+        const id = uniquePresetId(normalized.id, next);
+        next.push({ ...normalized, id });
+      }
+      try {
+        controller.presets = savePresets(controller.dataDir, next);
+        controller.runtime.setPresets(controller.presets);
+        sendPanelState(controller);
+        sendPanelNotice(
+          controller,
+          existingIndex >= 0 ? `Preset "${normalized.name}" saved.` : `Preset "${normalized.name}" saved. Use its code in SideTone's Per sound section.`,
+          'ok',
+        );
+      } catch (error) {
+        sendPanelNotice(controller, `Could not save the preset: ${errorText(error)}`, 'error');
+        return false;
+      }
+      return true;
+    }
+
+    case 'deletePreset': {
+      const id = typeof payload.id === 'string' ? payload.id.trim() : '';
+      const before = controller.presets.length;
+      const next = controller.presets.filter((entry) => entry.id !== id);
+      if (!id || next.length === before) {
+        sendPanelNotice(controller, 'That preset was not found.', 'error');
+        return false;
+      }
+      try {
+        controller.presets = savePresets(controller.dataDir, next);
+        controller.runtime.setPresets(controller.presets);
+        sendPanelState(controller);
+        sendPanelNotice(controller, 'Preset deleted.', 'ok');
+      } catch (error) {
+        sendPanelNotice(controller, `Could not delete the preset: ${errorText(error)}`, 'error');
+        return false;
+      }
+      return true;
+    }
+
+    case 'testSound': {
+      const soundId = typeof payload.soundId === 'string' ? payload.soundId.trim().slice(0, 200) : '';
+      if (!soundId) {
+        sendPanelNotice(controller, 'Choose a recent sound first.', 'error');
+        return false;
+      }
+      const result = await controller.runtime.testTrigger({ soundId });
+      sendPanelState(controller);
+      sendPanelNotice(
+        controller,
+        result.message || (result.accepted ? 'Test sound started.' : 'Test sound failed.'),
+        result.accepted ? 'ok' : 'error',
+      );
       return result.accepted;
     }
 
     case 'captureCleanPlate': {
       try {
         await controller.runtime.captureCleanPlate();
+        sendPanelState(controller);
         sendPanelNotice(controller, 'Clean plate captured.', 'ok');
       } catch (error) {
+        sendPanelState(controller);
         sendPanelNotice(controller, `Clean plate capture failed: ${errorText(error)}`, 'error');
       }
-      sendPanelState(controller);
       return true;
     }
 
@@ -565,8 +681,8 @@ export async function onPanelMessage(
       }
       controller.hasPassword = true;
       await controller.runtime.updateObsPassword(password);
-      sendPanelNotice(controller, 'OBS password stored. Reconnecting to OBS.', 'ok');
       sendPanelState(controller);
+      sendPanelNotice(controller, 'OBS password stored. Reconnecting to OBS.', 'ok');
       return true;
     }
 
@@ -584,8 +700,8 @@ export async function onPanelMessage(
       }
       controller.hasPassword = false;
       await controller.runtime.updateObsPassword(process.env.SIDETONE_OBS_PASSWORD ?? '');
-      sendPanelNotice(controller, 'Stored OBS password removed.', 'ok');
       sendPanelState(controller);
+      sendPanelNotice(controller, 'Stored OBS password removed.', 'ok');
       return true;
     }
 
@@ -600,11 +716,13 @@ export function contractSnapshot(): {
   actionId: ActionId | null;
   status: ExtensionStatusReport | null;
   dataDir: string | null;
+  presets: CustomPreset[];
 } {
   return {
     active: Boolean(active?.runtime.isActive),
     actionId: active?.settings.testAction ?? null,
     status: active ? active.runtime.getStatus() : null,
     dataDir: active?.dataDir ?? null,
+    presets: active ? normalizePresetList(active.presets) : [],
   };
 }

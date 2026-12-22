@@ -167,7 +167,12 @@ test('settings schema describes every action and all flat settings fields', asyn
   const schema = baseManifest.settings;
   assert.deepEqual(schema.properties.testAction.enum, actionIds);
   const soundSchema = baseManifest.soundSettings;
-  assert.deepEqual(soundSchema.properties.action.enum, actionIds);
+  assert.deepEqual(soundSchema.properties.action.enum, [...actionIds, 'custom'], 'all 16 built-in actions plus Custom Effect');
+  assert.equal(soundSchema.properties.preset.type, 'string');
+  assert.equal(soundSchema.properties.preset.maxLength, 40);
+  assert.equal(soundSchema.properties.overlayOffsetMs.minimum, -500);
+  assert.equal(soundSchema.properties.overlayOffsetMs.maximum, 500);
+  assert.equal(soundSchema.properties.overlayOffsetMs.default, undefined, 'an empty timing field must not override preset timing');
   for (const [key, field] of Object.entries(soundSchema.properties)) {
     assert.ok(field.title && field.description, `${key} has a title and description`);
     assert.ok(['string', 'number', 'integer', 'boolean'].includes(field.type), `${key} has a supported type`);

@@ -288,9 +288,36 @@ export const ACTIONS: ActionSpec[] = [
   },
 ];
 
+/**
+ * Custom Effect is a 17th choice on top of the 16 built-in actions. It is not
+ * in ACTIONS (the gallery/plan list stays at 16); presets supply its visuals.
+ */
+export const CUSTOM_ACTION: ActionSpec = {
+  id: 'custom',
+  number: 17,
+  name: 'Custom Effect',
+  short: 'Custom effect',
+  description: 'Your own effect preset from the Camera FX panel: text, colours, background or chroma green, duration and timing.',
+  durationMs: 2200,
+  cooldownMs: 0,
+  optIn: false,
+  defaultEnabled: true,
+  needsCleanPlate: false,
+  needsScreenshot: false,
+  needsSound: true,
+  busyPolicy: 'restart',
+  actionClass: 'overlay',
+  soundHint: 'Any sound you bind in SideTone',
+};
+
 export const ACTION_IDS: ActionId[] = ACTIONS.map((action) => action.id);
 
-const BY_ID = new Map<string, ActionSpec>(ACTIONS.map((action) => [action.id, action]));
+export const CHOICE_ACTION_IDS: ActionId[] = [...ACTION_IDS, CUSTOM_ACTION.id];
+
+const BY_ID = new Map<string, ActionSpec>([
+  ...ACTIONS.map((action): [string, ActionSpec] => [action.id, action]),
+  [CUSTOM_ACTION.id, CUSTOM_ACTION],
+]);
 
 export function isActionId(value: unknown): value is ActionId {
   return typeof value === 'string' && BY_ID.has(value);
@@ -311,5 +338,6 @@ export function actionEnabled(config: CameraFxConfig, action: ActionSpec): boole
 export function bindingForSound(config: CameraFxConfig, soundId: string): Binding | null {
   if (typeof soundId !== 'string' || !soundId) return null;
   const found = config.bindings.find((binding) => binding.soundId === soundId);
-  return found ? { soundId: found.soundId, actionId: found.actionId } : null;
+  if (!found) return null;
+  return { soundId: found.soundId, actionId: found.actionId, ...(found.preset ? { preset: found.preset } : {}) };
 }

@@ -15,6 +15,7 @@ import * as path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { ACTIONS, actionById, actionEnabled, bindingForSound, isActionId } from '../core/actions.js';
+import { resolveCustomPreset } from '../core/presets.js';
 import { loadConfig, normalizeConfig, saveConfig } from '../core/config.js';
 import { CueGate } from '../core/state.js';
 import type {
@@ -874,11 +875,18 @@ export class CameraEngine extends EventEmitter {
       return;
     }
 
+    const bindingExtra: Record<string, unknown> = binding.preset ? { preset: binding.preset } : {};
+    const gateExtra: { durationMs?: number } = {};
+    if (action.id === 'custom') {
+      const resolved = resolveCustomPreset(bindingExtra, this.config.presets ?? []);
+      if (resolved.preset) gateExtra.durationMs = resolved.preset.durationMs;
+    }
     const active = this.gate.active();
     const decision = this.gate.canPlay(action.id, {
       hasCleanPlate: this.cleanPlateExists(),
       hasObs: this.actionsAvailable(),
       hasOverlay: this.overlayClients.size > 0,
+      ...gateExtra,
     });
     if (!decision.allowed) {
       const reason: 'blocked' | 'unavailable' =
@@ -921,7 +929,9 @@ export class CameraEngine extends EventEmitter {
     this.deckPreparing = true;
     let preparedResult: PrepareResult;
     try {
-      preparedResult = await this.prepareAction(action, decision, `deck-${cue.id}-${randomUUID()}`);
+      preparedResult = await this.prepareAction(action, decision, `deck-${cue.id}-${randomUUID()}`, {
+        extraParams: bindingExtra,
+      });
     } catch (error) {
       preparedResult = { ok: false, reason: 'unavailable', message: errorText(error) };
     } finally {
@@ -1026,12 +1036,23 @@ export class CameraEngine extends EventEmitter {
       flash: { maxOpacity: flashOpacity, pulses: flashPulses },
       cleanPlateVersion: this.cleanPlateVersion,
     };
+    delete params.customPreset;
+    let visualOffset = clampNum(override.overlayOffsetMs, this.config.overlayOffsetMs, -500, 500);
     if (action.id === 'instant-transmission') {
       const raw = Number(override.hideSeconds ?? 8);
       params.hideSeconds = Math.min(8, Math.max(2, Number.isFinite(raw) ? Math.round(raw) : 8));
     }
     if (action.id === 'boss-intro') params.bossName = String(override.bossName || this.config.bossName);
     if (override.censoredBox && typeof override.censoredBox === 'object') params.censoredBox = override.censoredBox;
+    if (action.id === 'custom') {
+      const resolved = resolveCustomPreset(override, this.config.presets ?? []);
+      params.custom = resolved.params;
+      params.presetFound = resolved.preset !== null;
+      if (override.overlayOffsetMs === undefined && resolved.preset) {
+        visualOffset = clampNum(resolved.preset.offsetMs, 0, -500, 500);
+      }
+    }
+    params.overlayOffsetMs = Math.round(visualOffset);
     return params;
   }
 
@@ -1176,19 +1197,22 @@ export class CameraEngine extends EventEmitter {
     this.activeOverlayId = prepared.cueId;
     this.activeReceivedAt = prepared.receivedAt;
     this.activeVisibleSent = false;
-    const offset = Math.max(0, Math.trunc(this.config.overlayOffsetMs));
-    const startAt = Date.now() + offset;
-    this.sendOverlay({ type: 'start', id: prepared.cueId, startAt });
+    const rawOffset = Number(prepared.params.overlayOffsetMs);
+    const offsetMs = Math.min(500, Math.max(-500, Math.round(Number.isFinite(rawOffset) ? rawOffset : this.config.overlayOffsetMs)));
+    const delay = Math.max(0, offsetMs);
+    const advanceMs = Math.max(0, -offsetMs);
+    const startAt = Date.now() + delay;
+    this.sendOverlay({ type: 'start', id: prepared.cueId, startAt, ...(advanceMs > 0 ? { advanceMs } : {}) });
     this.clearActiveTimer();
     this.clearVisibleTimer();
     // Fallback when an older overlay page does not send the 'started' ack.
-    this.visibleTimer = setTimeout(() => this.emitVisible(), 120);
+    this.visibleTimer = setTimeout(() => this.emitVisible(), 120 + delay);
     this.visibleTimer.unref?.();
     this.activeTimer = setTimeout(() => {
       if (this.activeOverlayId !== prepared.cueId) return;
       this.sendOverlay({ type: 'stop', id: prepared.cueId, reason: 'duration' });
       this.stopActive('duration', false);
-    }, prepared.durationMs + offset + 250);
+    }, Math.max(1, prepared.durationMs - advanceMs) + delay + 250);
     this.activeTimer.unref?.();
     this.log(`[action] started ${prepared.action.id} (${prepared.durationMs} ms${prepared.fallback ? ', safe fallback' : ''})`);
     return {
@@ -1451,12 +1475,14 @@ export class CameraEngine extends EventEmitter {
       return finish({ accepted: false, reason: 'unknown', message: 'The sound id is missing.' });
     }
     let actionId: ActionId | undefined = opts.actionId;
+    let bindingPreset: string | undefined;
     if (!actionId) {
       const binding = bindingForSound(this.config, soundId);
       if (!binding) {
         return finish({ accepted: false, reason: 'unbound', message: 'This sound has no camera effect.' });
       }
       actionId = binding.actionId;
+      bindingPreset = binding.preset;
     }
     const action = actionById(actionId);
     if (!action) {
@@ -1466,12 +1492,16 @@ export class CameraEngine extends EventEmitter {
       return finish({ accepted: false, actionId: action.id, reason: 'disabled', message: 'Camera FX is off. Turn it on first.' });
     }
 
-    const extra = opts.params ?? {};
+    const extra: Record<string, unknown> = { ...(bindingPreset ? { preset: bindingPreset } : {}), ...(opts.params ?? {}) };
     const gateExtra: { hideSeconds?: number; durationMs?: number } = {};
     const hideSeconds = Number(extra.hideSeconds);
     if (extra.hideSeconds !== undefined && Number.isFinite(hideSeconds)) gateExtra.hideSeconds = hideSeconds;
     const durationOverride = Number(extra.durationMs);
     if (extra.durationMs !== undefined && Number.isFinite(durationOverride)) gateExtra.durationMs = durationOverride;
+    if (action.id === 'custom' && extra.durationMs === undefined) {
+      const resolved = resolveCustomPreset(extra, this.config.presets ?? []);
+      if (resolved.preset) gateExtra.durationMs = resolved.preset.durationMs;
+    }
 
     const active = this.gate.active();
     const decision = this.gate.canPlay(action.id, {

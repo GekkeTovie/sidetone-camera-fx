@@ -6,8 +6,8 @@
 cd sidetone-camera-fx
 npm test                  # build + node --test tests/*.test.mjs
 npm run typecheck         # strict TypeScript, no emit
-npm run package:release   # bundle main.mjs, build release/sidetone-camera-fx-0.5.1.zip + .sha256, update index.json
-node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.1.zip --index index.json --version 0.5.1
+npm run package:release   # bundle main.mjs, build release/sidetone-camera-fx-0.6.0.zip + .sha256, update index.json
+node scripts/verify-package.mjs release/sidetone-camera-fx-0.6.0.zip --index index.json --version 0.6.0
 node scripts/local-install-test.mjs        # older local shell simulation (53 checks)
 node scripts/sidetone-upstream-host-test.mjs   # real upstream extensions-infrastructure @ ff890bc (v1.2.0)
 SIDETONE_BRANCH_DIR="C:/Users/TovieIT/PC Chats/Sidetone" node scripts/sidetone-branch-host-test.mjs
@@ -18,11 +18,12 @@ CFX_FFMPEG="<path to ffmpeg.exe>" node_modules/electron/dist/electron.exe script
 
 All automated tests use local resources only: `node:test`, a real WebSocket mock OBS
 server (`scripts/mock-obs.mjs`), fake SideTone service/shell and a real overlay
-WebSocket client. No real OBS, Stream Dock or SideTone Electron window is needed.
+WebSocket client. The real-app panel check additionally needs the Sidetone desktop
+test build and a running mock OBS.
 
-## Current test status (measured 20-21 December 2026)
+## Current test status (measured 20-22 December 2026)
 
-- `npm test`: **111 tests, 111 pass, 0 fail** (includes extraction and execution of
+- `npm test`: **118 tests, 118 pass, 0 fail** (includes extraction and execution of
   the release zip `main.mjs` against mock OBS and overlay).
 - `npm run typecheck`: pass.
 - `node scripts/local-install-test.mjs`: **53 passed, 0 failed** (saved in
@@ -30,13 +31,20 @@ WebSocket client. No real OBS, Stream Dock or SideTone Electron window is needed
 - `node scripts/sidetone-upstream-host-test.mjs` against real
   `upstream/extensions-infrastructure` @ `ff890bc` (v1.2.0) and the default release
   zip: **15 passed, 0 failed**.
-- `SIDETONE_BRANCH_DIR=<checkout at 7007464> node scripts/sidetone-branch-host-test.mjs`
-  against the old fork panel host `7007464` (local branch
-  `backup/panel-secrets-7007464`): **60 passed, 0 failed** (saved in
-  `dev/branch-host-test-output.txt`). The old `7007464` host does not know manifest
-  secret declarations, so that test writes a compatibility fixture with `secrets`
-  removed for that host only.
-- `node scripts/verify-package.mjs` on both zips: OK.
+- `SIDETONE_BRANCH_DIR="C:/Users/TovieIT/Desktop/Sidetone-extensies" node
+  scripts/sidetone-branch-host-test.mjs` against the Sidetone 1.2.0 desktop branch
+  (`extensions-index-camera-fx` @ `3c0da1a`): **64 passed, 0 failed** (saved in
+  `dev/branch-host-test-output.txt`). This includes 0.6.0 `savePreset`, `deletePreset`
+  and `testPreset` through the real panel relay; the script also supports the old
+  `createExtensionSecretStore` host.
+- **Real Sidetone 1.2.0 desktop test app** (`.test-profile` with mock OBS on port
+  4455): panel 0.6.0 showed `Ready`; the panel saved a green preset to
+  `extension-data/sidetone-camera-fx/camera-fx-presets.json`; Test on overlay reached
+  a real overlay WebSocket client with `actionId: custom`, `durationMs: 1200`.
+  Evidence: `docs/evidence/app-panel-real.png`, `_app-panel-evidence.json`.
+- **Panel and sync evidence:** `docs/evidence/panel-*.png`,
+  `_panel-capture.json`, `custom-green-frame.png`, `_custom-sync-evidence.json`.
+- `node scripts/verify-package.mjs` on the 0.6.0 zip: OK.
 - Full rebased Sidetone branch (`feat/extensions-panel-secrets` @ `a4a2f46`):
   `npm run typecheck` pass and `npm test` **583 tests, 583 pass, 0 fail**.
 
@@ -117,8 +125,10 @@ protocol/order/idempotence/safety, not real OBS rendering.
 - **Windows Camera app**: not installed on this PC (`Get-AppxPackage *Camera*` is
   empty and Start-menu launch failed). DirectShow visibility is proven with ffmpeg;
   check the Camera app on a PC that has it.
-- **Real SideTone Electron window**: host code and tests are green; clicking the
-  Extensions page/panel in the Electron UI is not exercised.
+- **Real SideTone Electron window**: the 0.6.0 panel was opened and clicked in the
+  Sidetone 1.2.0 desktop test app against mock OBS, including preset save and Test on
+  overlay. The host's live log section and per-sound Test select were not clicked in
+  the app; their flows are covered by the branch-host test.
 - **Bundled virtual camera inside the real Sidetone Electron window**: the evidence
   runs the companion CameraHost/DirectVirtualCam under Electron directly.
 - **Physical Stream Dock / HID** and dock-bridge on real hardware.

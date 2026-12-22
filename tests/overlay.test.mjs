@@ -557,3 +557,26 @@ function fakeCtx() {
   ctx.calls = calls;
   return ctx;
 }
+
+test('negative advance starts the effect partway and ends early; positive startAt delays it', async () => {
+  const { controller, sent, frames, clock } = harness();
+  await cue(controller, 'early', 'custom', {
+    durationMs: 2000,
+    params: { custom: { id: 'early', name: 'Early', text: 'HI', style: 'banner', background: 'dark', durationMs: 2000, found: true } },
+  });
+  await controller.handleMessage({ type: 'start', id: 'early', startAt: clock.now() - 1000, advanceMs: 500 });
+  assert.deepEqual(sent.at(-1), { type: 'started', id: 'early' });
+  const first = frames.at(-1);
+  assert.ok(first && first.elapsedMs === 500, 'first frame already starts 500 ms into the preset');
+  clock.advance(1400);
+  assert.equal(controller.state.phase, 'running', 'still visible just before the shortened end');
+  clock.advance(120);
+  assert.equal(controller.state.phase, 'idle', 'ends 500 ms early');
+  assert.ok(sent.some((m) => m.type === 'done' && m.id === 'early'));
+
+  await cue(controller, 'late', 'element-of-surprise', { durationMs: 1500 });
+  await start(controller, 'late', clock.now() + 200);
+  assert.equal(sent.filter((m) => m.type === 'started' && m.id === 'late').length, 0);
+  clock.advance(210);
+  assert.ok(sent.some((m) => m.type === 'started' && m.id === 'late'));
+});

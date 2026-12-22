@@ -1,7 +1,7 @@
 {
   "id": "sidetone-camera-fx",
   "name": "Camera FX",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "OBS camera effects triggered by sounds, with bundled OBS Virtual Camera source, filter and installer",
   "icon": "icon.png",
   "entry": "main.mjs",
@@ -187,12 +187,12 @@
   "soundSettings": {
     "type": "object",
     "title": "Camera effect for this sound",
-    "description": "Choose the camera effect for this sound. Use for this sound turns the effect on; without it the sound runs no effect.",
+    "description": "Choose the camera effect for this sound. Use for this sound turns the effect on; without it the sound runs no effect. Pick Custom Effect and enter a preset code from the Camera FX panel to use your own effect.",
     "properties": {
       "action": {
         "type": "string",
         "title": "Camera action",
-        "description": "Which camera action fires when this sound plays.",
+        "description": "Which camera action fires when this sound plays. Choose Custom Effect to use a preset from the Camera FX panel.",
         "enum": [
           "flashbang",
           "element-of-surprise",
@@ -209,9 +209,24 @@
           "censored",
           "shock-punch-in",
           "boss-intro",
-          "togi-sunflower"
+          "togi-sunflower",
+          "custom"
         ],
         "default": "element-of-surprise"
+      },
+      "preset": {
+        "type": "string",
+        "title": "Custom preset code",
+        "description": "Code shown in the Camera FX panel for your own effect. Used with Custom Effect; other actions ignore it.",
+        "maxLength": 40
+      },
+      "overlayOffsetMs": {
+        "type": "integer",
+        "title": "Visual timing offset",
+        "description": "Optional timing in milliseconds (-500 to 500). Positive starts the visual later; negative lets it hit sooner. Leave empty to use the global setting or preset timing.",
+        "minimum": -500,
+        "maximum": 500,
+        "step": 10
       },
       "durationMs": {
         "type": "integer",

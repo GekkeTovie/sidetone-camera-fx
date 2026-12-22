@@ -115,8 +115,8 @@ async function bundleBranch() {
       contents: [
         "export { createExtensionsManager } from './electron/extensions.ts';",
         "export { createLocalExtensionFetch, isExtensionTestMode } from './electron/extensions-dev.ts';",
-        "export { extensionPanelResponse } from './electron/extensions-panel.ts';",
-        "export { createExtensionSecretStore } from './electron/extensions-secrets.ts';",
+        "export * from './electron/extensions-panel.ts';",
+        "export * from './electron/extensions-secrets.ts';",
         "export { validateExtensionManifest, validateExtensionIndex } from './src/shared/extensions.ts';",
       ].join('\n'),
       resolveDir: BRANCH_DIR,
@@ -130,6 +130,7 @@ async function bundleBranch() {
   });
   return import(pathToFileURL(outfile).href);
 }
+
 
 function makeNeedsSetupZip(fixturesDir, baseManifest) {
   const id = 'sidetone-camera-fx-needs-setup';
@@ -308,26 +309,48 @@ async function main() {
 
   const logs = [];
   const panelMessages = [];
-  const secretsFile = path.join(profileDir, 'extension-secrets.json');
-  const secretStore = branch.createExtensionSecretStore({
-    filePath: secretsFile,
-    cipher: {
-      isAvailable: () => true,
-      encrypt: (plain) => Buffer.from(`enc:${plain}`, 'utf8').toString('base64'),
-      decrypt: (stored) => {
-        const text = Buffer.from(stored, 'base64').toString('utf8');
-        if (!text.startsWith('enc:')) throw new Error('bad test cipher text');
-        return text.slice(4);
-      },
-    },
-  });
-  const manager = branch.createExtensionsManager({
+  const newHost = typeof branch.createExtensionSecretsStore === 'function';
+  const secretsFile = newHost ? branch.extensionSecretsFilePath(profileDir) : path.join(profileDir, 'extension-secrets.json');
+  const cipher = newHost
+    ? {
+        isAvailable: () => true,
+        encrypt: (plain) => Buffer.from(`enc:${plain}`, 'utf8'),
+        decrypt: (stored) => {
+          const text = Buffer.from(stored).toString('utf8');
+          if (!text.startsWith('enc:')) throw new Error('bad test cipher text');
+          return text.slice(4);
+        },
+      }
+    : {
+        isAvailable: () => true,
+        encrypt: (plain) => Buffer.from(`enc:${plain}`, 'utf8').toString('base64'),
+        decrypt: (stored) => {
+          const text = Buffer.from(stored, 'base64').toString('utf8');
+          if (!text.startsWith('enc:')) throw new Error('bad test cipher text');
+          return text.slice(4);
+        },
+      };
+  const secretStore = newHost
+    ? branch.createExtensionSecretsStore({ filePath: secretsFile, cipher })
+    : branch.createExtensionSecretStore({ filePath: secretsFile, cipher });
+  const managerOptions = {
     userData: profileDir,
     fetchImpl,
     log: (line) => logs.push(line),
-    secretStore,
     sendPanelMessage: (id, message) => panelMessages.push({ id, message }),
-  });
+  };
+  if (newHost) managerOptions.secretCipher = cipher;
+  else managerOptions.secretStore = secretStore;
+  const manager = branch.createExtensionsManager(managerOptions);
+  const readSecret = async (id, name) => {
+    if (newHost) {
+      if (typeof secretStore.load === 'function') secretStore.load();
+      return secretStore.getSecret(id, name);
+    }
+    return secretStore.get(id, name);
+  };
+  const writeSecret = async (id, name, value) => (newHost ? manager.saveSecret(id, name, value) : secretStore.set(id, name, value));
+  const deleteSecret = async (id, name) => (newHost ? manager.clearSecret(id, name) : secretStore.delete(id, name));
   await manager.ready();
 
   const available = await manager.listAvailable();
@@ -422,11 +445,11 @@ async function main() {
   const obsUrl = `ws://127.0.0.1:${obs.port}`;
   const dataDir = path.join(profileDir, 'extension-data', CAMERA_MANIFEST.id);
   fs.mkdirSync(dataDir, { recursive: true });
-  await secretStore.set(CAMERA_MANIFEST.id, 'obs-password', 'host-secret');
+  await writeSecret(CAMERA_MANIFEST.id, 'obs-password', 'host-secret');
   const secretsRaw = fs.readFileSync(secretsFile, 'utf8');
   check(
     'host secret store encrypts the OBS password on disk',
-    secretsRaw.includes('secretsByExtensionId') && !secretsRaw.includes('host-secret'),
+    (newHost ? secretsRaw.includes('"scheme"') : secretsRaw.includes('secretsByExtensionId')) && !secretsRaw.includes('host-secret'),
     secretsFile,
   );
   const settingsForObs = {
@@ -445,7 +468,7 @@ async function main() {
   );
   check(
     'OBS password came from the host secret store and the host data folder exists',
-    enable.ok === true && (await secretStore.get(CAMERA_MANIFEST.id, 'obs-password')) === 'host-secret' && fs.existsSync(dataDir) && fs.statSync(dataDir).isDirectory(),
+    enable.ok === true && (await readSecret(CAMERA_MANIFEST.id, 'obs-password')) === 'host-secret' && fs.existsSync(dataDir) && fs.statSync(dataDir).isDirectory(),
     dataDir,
   );
   const obsState = obs.getState();
@@ -472,6 +495,7 @@ async function main() {
   await wait(150);
 
   // 4b. Panel relay through the real host: ready state, password set/clear and invalid messages.
+  if (typeof manager.setPanelOpen === 'function') manager.setPanelOpen(CAMERA_MANIFEST.id, true);
   const panelStateFromMessages = () =>
     [...panelMessages].reverse().find((entry) => entry.id === CAMERA_MANIFEST.id && entry.message?.type === 'state')?.message?.payload;
   const panelReady = await manager.sendPanelMessage(CAMERA_MANIFEST.id, { type: 'ready' });
@@ -493,7 +517,7 @@ async function main() {
   check(
     'panel relay stores the OBS password in the host secret store, encrypted on disk',
     setViaPanel.ok === true &&
-      (await secretStore.get(CAMERA_MANIFEST.id, 'obs-password')) === 'host-secret' &&
+      (await readSecret(CAMERA_MANIFEST.id, 'obs-password')) === 'host-secret' &&
       !fs.readFileSync(secretsFile, 'utf8').includes('host-secret'),
     setViaPanel.ok ? 'stored' : JSON.stringify(setViaPanel.error),
   );
@@ -501,7 +525,7 @@ async function main() {
   check(
     'panel relay clears the stored OBS password',
     clearViaPanel.ok === true &&
-      (await secretStore.get(CAMERA_MANIFEST.id, 'obs-password')) === null &&
+      (await readSecret(CAMERA_MANIFEST.id, 'obs-password')) === null &&
       panelStateFromMessages()?.hasPassword === false,
     clearViaPanel.ok ? 'cleared' : JSON.stringify(clearViaPanel.error),
   );
@@ -512,7 +536,7 @@ async function main() {
   check(
     'panel relay password change reconnects OBS and reports ready again',
     resetViaPanel.ok === true &&
-      (await secretStore.get(CAMERA_MANIFEST.id, 'obs-password')) === 'host-secret' &&
+      (await readSecret(CAMERA_MANIFEST.id, 'obs-password')) === 'host-secret' &&
       panelStateFromMessages()?.hasPassword === true &&
       panelStateFromMessages()?.status?.state === 'ready',
     resetViaPanel.ok ? `status ${panelStateFromMessages()?.status?.state}` : JSON.stringify(resetViaPanel.error),
@@ -522,6 +546,65 @@ async function main() {
     'panel relay rejects an invalid message with INVALID_CONFIG',
     invalidPanelMessage.ok === false && invalidPanelMessage.error?.code === 'INVALID_CONFIG',
     invalidPanelMessage.ok ? 'unexpectedly accepted' : invalidPanelMessage.error?.code,
+  );
+  check(
+    'panel ready state carries 0.6.0 settings, presets and activity',
+    panelStateFromMessages()?.version === '0.6.0' &&
+      Array.isArray(panelStateFromMessages()?.presets) &&
+      Array.isArray(panelStateFromMessages()?.activity) &&
+      typeof panelStateFromMessages()?.settings === 'object' &&
+      panelStateFromMessages()?.settings !== null,
+    `version ${panelStateFromMessages()?.version}`,
+  );
+  const branchPreset = {
+    id: 'branch-green',
+    name: 'Branch green',
+    text: 'BRANCH GREEN',
+    subtext: '',
+    style: 'green',
+    background: 'green',
+    color: '#ffffff',
+    accent: '#07130d',
+    durationMs: 900,
+    offsetMs: -100,
+  };
+  const savePresetViaPanel = await manager.sendPanelMessage(CAMERA_MANIFEST.id, {
+    type: 'savePreset',
+    payload: { preset: branchPreset },
+  });
+  const presetsFile = path.join(dataDir, 'camera-fx-presets.json');
+  check(
+    'panel relay saves a custom preset to the data folder and reports it',
+    savePresetViaPanel.ok === true &&
+      fs.existsSync(presetsFile) &&
+      fs.readFileSync(presetsFile, 'utf8').includes('branch-green') &&
+      panelStateFromMessages()?.presets?.some((entry) => entry.id === 'branch-green'),
+    savePresetViaPanel.ok ? 'saved' : JSON.stringify(savePresetViaPanel.error),
+  );
+  const cuesBeforePresetTest = overlay.cues.length;
+  const testPresetViaPanel = await manager.sendPanelMessage(CAMERA_MANIFEST.id, {
+    type: 'testPreset',
+    payload: { preset: branchPreset },
+  });
+  const presetCue = await waitFor(
+    () => overlay.cues.slice(cuesBeforePresetTest).find((cue) => cue.actionId === 'custom'),
+    3000,
+  );
+  check(
+    'panel relay Test preset runs the custom effect on the real overlay',
+    testPresetViaPanel.ok === true && presetCue?.actionId === 'custom',
+    testPresetViaPanel.ok ? `cue=${presetCue?.actionId}` : JSON.stringify(testPresetViaPanel.error),
+  );
+  const deletePresetViaPanel = await manager.sendPanelMessage(CAMERA_MANIFEST.id, {
+    type: 'deletePreset',
+    payload: { id: 'branch-green' },
+  });
+  check(
+    'panel relay deletes a custom preset from the data folder and reports it',
+    deletePresetViaPanel.ok === true &&
+      !fs.readFileSync(presetsFile, 'utf8').includes('branch-green') &&
+      !panelStateFromMessages()?.presets?.some((entry) => entry.id === 'branch-green'),
+    deletePresetViaPanel.ok ? 'deleted' : JSON.stringify(deletePresetViaPanel.error),
   );
   await wait(150);
 
@@ -551,14 +634,16 @@ async function main() {
   );
   check('no log line contains the OBS password', !logs.some((line) => line.includes('host-secret')));
   const detailsAfterTest = await manager.getDetails(CAMERA_MANIFEST.id);
+  const logResult = newHost ? manager.getLog(CAMERA_MANIFEST.id) : detailsAfterTest;
+  const logLines = newHost ? logResult.lines : logResult.logs;
   check(
     'detail view gets the last log lines of the extension',
-    detailsAfterTest.ok === true &&
-      Array.isArray(detailsAfterTest.logs) &&
-      detailsAfterTest.logs.length > 0 &&
-      detailsAfterTest.logs.length <= 20 &&
-      detailsAfterTest.logs.every((line) => !line.includes('host-secret')),
-    detailsAfterTest.ok ? `${detailsAfterTest.logs.length} lines` : JSON.stringify(detailsAfterTest.error),
+    logResult.ok === true &&
+      Array.isArray(logLines) &&
+      logLines.length > 0 &&
+      logLines.length <= (newHost ? 200 : 20) &&
+      logLines.every((line) => !line.includes('host-secret')),
+    logResult.ok ? `${logLines.length} lines` : JSON.stringify(logResult.error),
   );
 
   await wait(120);
@@ -738,7 +823,7 @@ async function main() {
   );
 
   // 11b. Host secret store: a wrong secret gives OBS_AUTH_FAILED, a missing secret fails auth too.
-  await secretStore.set(CAMERA_MANIFEST.id, 'obs-password', 'wrong-secret');
+  await writeSecret(CAMERA_MANIFEST.id, 'obs-password', 'wrong-secret');
   const saveWrongPassword = await manager.saveSettings(CAMERA_MANIFEST.id, {
     ...settingsForObs,
     overlayPort: 0,
@@ -755,14 +840,14 @@ async function main() {
       ? 'unexpectedly enabled'
       : `${enableWrongPassword.error?.code}: ${enableWrongPassword.error?.message}`,
   );
-  await secretStore.delete(CAMERA_MANIFEST.id, 'obs-password');
+  await deleteSecret(CAMERA_MANIFEST.id, 'obs-password');
   const enableMissingPassword = await manager.enable(CAMERA_MANIFEST.id);
   check(
     'missing OBS password in the host secret store fails enable with OBS_AUTH_FAILED',
     enableMissingPassword.ok === false && enableMissingPassword.error?.code === 'OBS_AUTH_FAILED',
     enableMissingPassword.ok ? 'unexpectedly enabled' : `${enableMissingPassword.error?.code}: ${enableMissingPassword.error?.message}`,
   );
-  await secretStore.set(CAMERA_MANIFEST.id, 'obs-password', 'host-secret');
+  await writeSecret(CAMERA_MANIFEST.id, 'obs-password', 'host-secret');
 
   // 12. Invalid settings are refused before anything changes.
   const badSettings = await manager.saveSettings(CAMERA_MANIFEST.id, {

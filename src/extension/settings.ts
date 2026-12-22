@@ -13,6 +13,7 @@ import type {
   PerSoundChoice,
 } from '../contracts.js';
 import { ACTIONS, isActionId } from '../core/actions.js';
+import { normalizePresetList } from '../core/presets.js';
 import {
   FLASH_MAX_OPACITY,
   FLASH_MIN_COOLDOWN_MS,
@@ -23,7 +24,7 @@ import {
 } from '../core/config.js';
 
 export const EXTENSION_ID = 'sidetone-camera-fx';
-export const EXTENSION_VERSION = '0.5.1';
+export const EXTENSION_VERSION = '0.6.0';
 export const MIN_FLASH_OPACITY = 0.05;
 
 export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
@@ -159,6 +160,17 @@ export function normalizePerSoundOptions(actionId: ActionId, input: unknown): Pe
     const box = normalizeBox(boxInput);
     if (box) out.censoredBox = box;
   }
+  if (actionId === 'custom') {
+    const id = typeof raw.preset === 'string' ? raw.preset.trim().toLowerCase() : '';
+    const valid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ? id.slice(0, 40) : '';
+    if (valid) out.preset = valid;
+    if (raw.customPreset && typeof raw.customPreset === 'object') {
+      out.customPreset = normalizePresetList([raw.customPreset])[0];
+    }
+  }
+  if (typeof raw.overlayOffsetMs === 'number' && Number.isFinite(raw.overlayOffsetMs)) {
+    out.overlayOffsetMs = Math.round(Math.min(500, Math.max(-500, raw.overlayOffsetMs)));
+  }
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -211,9 +223,11 @@ export function perSoundToBindings(perSound: Record<string, PerSoundChoice>): { 
 export function settingsToConfig(
   settingsInput: unknown,
   perSoundInput: unknown,
+  presetsInput: unknown = [],
 ): CameraFxConfig {
   const settings = normalizeExtensionSettings(settingsInput);
   const perSound = normalizePerSoundMap(perSoundInput);
+  const presets = normalizePresetList(presetsInput);
   const actionSettings: CameraFxConfig['actionSettings'] = {};
   for (const action of ACTIONS) {
     actionSettings[action.id] = { enabled: action.optIn ? settings.flashbangEnabled : true };
@@ -230,6 +244,7 @@ export function settingsToConfig(
       overlayHeight: settings.overlayHeight,
     },
     bindings: perSoundToBindings(perSound),
+    presets,
     actionSettings,
     flash: {
       maxOpacity: settings.flashMaxOpacity,

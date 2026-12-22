@@ -1,4 +1,4 @@
-# Actions (16)
+# Actions (16 + Custom Effect)
 
 Every action is drawn procedurally with Canvas 2D in `src/overlay/`. No copyrighted
 memes, anime frames or sounds are included. The visuals are original placeholders;
@@ -69,3 +69,28 @@ on the build PC).
   Test button sends `choice: null` and runs the `testAction` setting; when a Test sound with a saved choice is picked, that choice runs instead.
 - **User files:** if you use your own clip or sound, you are responsible for its rights.
   Nothing copyrighted is shipped.
+
+
+## Custom Effect (17th choice)
+
+On top of the 16 built-in actions, the manifest `soundSettings.action` enum accepts
+`custom`. It is not a 17th built-in action (the core `ACTIONS` list stays at 16), so all
+existing action counts, names, tests and overlay handlers stay compatible. A choice is
+`{ "action": "custom", "preset": "preset-code" }`, optionally with `durationMs` and
+`overlayOffsetMs`. Without a code the first saved preset is used; an unknown code draws a
+plain "Preset missing" card instead of failing silently.
+
+A preset has `id` (slug), `name` (up to 40 characters), plain `text` (48), plain
+`subtext` (80), `style` (`banner`, `badge` or `green`), `background` (`dark`, `green` or
+`transparent`, forced to `green` for the green layout), `color` and `accent`
+(`#rrggbb`), `durationMs` (300-15000) and `offsetMs` (-500..500). The overlay draws it
+with Canvas 2D only: banners, lower-third badges, and a full-frame solid `#00b140`
+chroma green for the whole effect window with no fade on the green. User text is never
+parsed as HTML or CSS. Negative `offsetMs` sends `advanceMs` so the visual starts partway
+through and ends earlier; positive delays `startAt`. A per-sound `overlayOffsetMs` wins
+over the preset offset, which wins over the global `overlayOffsetMs`.
+
+Saved presets live in the extension data folder `camera-fx-presets.json`; the companion
+stores them under `presets` in `camera-effects.json`. Three examples ship in the panel:
+Green screen pop, Stream banner and Gold lower third. No third-party art, memes or
+sounds are included.

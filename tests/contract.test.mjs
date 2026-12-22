@@ -10,6 +10,7 @@ import { startMockObs } from '../scripts/mock-obs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const lastState = (posted) => posted.filter((message) => message.type === 'state').at(-1)?.payload;
 
 async function waitFor(predicate, timeoutMs = 2500, label = 'condition') {
   const started = Date.now();
@@ -32,6 +33,7 @@ async function connectContractOverlay(overlayUrl) {
     `ws://127.0.0.1:${url.port}/ws?role=overlay&token=${encodeURIComponent(url.searchParams.get('token') ?? '')}`,
   );
   const cues = [];
+  const starts = [];
   ws.on('message', (raw) => {
     let message;
     try {
@@ -43,6 +45,7 @@ async function connectContractOverlay(overlayUrl) {
       cues.push(message);
       ws.send(JSON.stringify({ type: 'prepared', id: message.id }));
     } else if (message.type === 'start' && typeof message.id === 'string') {
+      starts.push(message);
       ws.send(JSON.stringify({ type: 'started', id: message.id }));
       setTimeout(() => {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'done', id: message.id }));
@@ -57,7 +60,7 @@ async function connectContractOverlay(overlayUrl) {
   ws.send(JSON.stringify({ type: 'ready' }));
   await waitFor(() => cues.length >= 0, 200, 'overlay socket');
   await wait(60);
-  return { ws, cues, close: () => { try { ws.close(); } catch { /* closed */ } } };
+  return { ws, cues, starts, close: () => { try { ws.close(); } catch { /* closed */ } } };
 }
 
 async function loadSettings() {
@@ -149,7 +152,7 @@ function contractContext(dir, overrides = {}) {
     secrets,
     context: {
       id: 'sidetone-camera-fx',
-      version: '0.5.1',
+      version: '0.6.0',
       directory: dir,
       dataDirectory: path.join(dir, 'extension-data'),
       settings: overrides.settings ?? {},
@@ -234,17 +237,17 @@ test('contract host reads the OBS password from the host secret store and handle
     const posted = [];
     const panelContext = { ...ctx.context, post: (message) => { posted.push(message); return true; } };
     await mod.onPanelMessage({ type: 'ready' }, panelContext);
-    const readyState = posted.at(-1);
+    const readyState = posted.filter((message) => message.type === 'state').at(-1);
     assert.equal(readyState.type, 'state');
     assert.equal(readyState.payload.hasPassword, true);
-    assert.equal(readyState.payload.version, '0.5.1');
+    assert.equal(readyState.payload.version, '0.6.0');
     assert.match(readyState.payload.overlayUrl, /^http:\/\/127\.0\.0\.1:\d+\/overlay\.html\?token=/);
     assert.equal(readyState.payload.status.state, 'ready');
 
     assert.equal(await mod.onPanelMessage({ type: 'setObsPassword', payload: { password: 'new-secret' } }, panelContext), true);
     assert.equal(ctx.secrets.get('obs-password'), 'new-secret');
     assert.ok(posted.some((message) => message.type === 'notice' && message.payload?.kind === 'ok' && /stored/i.test(message.payload?.message)));
-    assert.equal(posted.at(-1).payload.hasPassword, true);
+    assert.equal(lastState(posted).hasPassword, true);
 
     await assert.rejects(
       () => mod.onPanelMessage({ type: 'setObsPassword', payload: { password: '' } }, panelContext),
@@ -252,7 +255,7 @@ test('contract host reads the OBS password from the host secret store and handle
     );
     assert.equal(await mod.onPanelMessage({ type: 'clearObsPassword' }, panelContext), true);
     assert.equal(ctx.secrets.has('obs-password'), false);
-    assert.equal(posted.at(-1).payload.hasPassword, false);
+    assert.equal(lastState(posted).hasPassword, false);
     assert.equal(await mod.onPanelMessage({ type: 'unknown' }, panelContext), false);
     await mod.onDisable();
   } finally {
@@ -273,7 +276,7 @@ test('contract host runs a chosen test sound choice and the panel test action', 
     const posted = [];
     const panelContext = { ...ctx.context, post: (message) => { posted.push(message); return true; } };
     await mod.onPanelMessage({ type: 'ready' }, panelContext);
-    const overlayUrl = posted.at(-1).payload.overlayUrl;
+    const overlayUrl = lastState(posted).overlayUrl;
     overlay = await connectContractOverlay(overlayUrl);
     await wait(80);
 
@@ -319,5 +322,129 @@ test('release manifest declares the panel, secrets and soundSettings schema', ()
   assert.ok(Array.isArray(manifest.soundSettings.properties.action.enum));
   for (const name of ['obs', 'local-overlay']) {
     assert.ok(manifest.permissions.some((perm) => perm.name === name && typeof perm.reason === 'string'));
+  }
+});
+
+test('panel saves, tests and deletes custom presets; green and timing sync reach the overlay in order', async () => {
+  const mod = await import(pathToFileURL(path.join(ROOT, 'dist', 'extension', 'entry.js')).href);
+  const dir = makeExtensionDir();
+  const obs = await startMockObs({ scenes: ['Main'] });
+  let overlay = null;
+  try {
+    const ctx = contractContext(dir, { settings: { obsUrl: `ws://127.0.0.1:${obs.port}` } });
+    await mod.onEnable(ctx.context);
+    const posted = [];
+    const panelContext = { ...ctx.context, post: (message) => { posted.push(message); return true; } };
+    await mod.onPanelMessage({ type: 'ready' }, panelContext);
+    const ready = lastState(posted);
+    assert.equal(ready.version, '0.6.0');
+    assert.ok(ready.settings && typeof ready.settings === 'object', 'panel state includes settings');
+    assert.ok(Array.isArray(ready.presets) && ready.presets.length === 0);
+    assert.ok(Array.isArray(ready.activity));
+    const overlayUrl = ready.overlayUrl;
+    overlay = await connectContractOverlay(overlayUrl);
+    await wait(80);
+
+    // 1. User makes a green screen preset in the panel and saves it.
+    const draftGreen = {
+      id: 'my-green',
+      name: 'My green',
+      text: 'GREEN TEST',
+      subtext: '',
+      style: 'green',
+      background: 'dark',
+      color: '#ffffff',
+      accent: '#07130d',
+      durationMs: 1800,
+      offsetMs: 150,
+    };
+    assert.equal(await mod.onPanelMessage({ type: 'savePreset', payload: { preset: draftGreen } }, panelContext), true);
+    let state = lastState(posted);
+    assert.equal(state.presets.length, 1);
+    assert.equal(state.presets[0].id, 'my-green');
+    assert.equal(state.presets[0].background, 'green', 'green layout forces exact chroma background');
+    assert.ok(posted.some((message) => message.type === 'notice' && message.payload?.kind === 'ok' && /saved/i.test(message.payload?.message)));
+    const presetFile = path.join(dir, 'extension-data', 'camera-fx-presets.json');
+    assert.ok(fs.existsSync(presetFile));
+    assert.equal(JSON.parse(fs.readFileSync(presetFile, 'utf8')).presets[0].style, 'green');
+
+    // 2. A second preset with negative timing; saving an existing id updates in place.
+    const draftEarly = {
+      id: 'early-banner',
+      name: 'Early banner',
+      text: 'HIT NOW',
+      subtext: 'sooner',
+      style: 'banner',
+      background: 'dark',
+      color: '#fff3d6',
+      accent: '#f2a43a',
+      durationMs: 1500,
+      offsetMs: -300,
+    };
+    assert.equal(await mod.onPanelMessage({ type: 'savePreset', payload: { preset: draftEarly } }, panelContext), true);
+    assert.equal(lastState(posted).presets.length, 2);
+    assert.equal(await mod.onPanelMessage({ type: 'savePreset', payload: { preset: { ...draftEarly, text: 'HIT EVEN NOW' } } }, panelContext), true);
+    assert.equal(lastState(posted).presets.length, 2, 'saving the same id updates instead of adding');
+    assert.equal(lastState(posted).presets.find((preset) => preset.id === 'early-banner').text, 'HIT EVEN NOW');
+
+    // 3. Test the draft on the overlay: custom cue with inline preset values.
+    const beforeDraft = overlay.cues.length;
+    assert.equal(await mod.onPanelMessage({ type: 'testPreset', payload: { preset: draftGreen } }, panelContext), true);
+    const greenCue = await waitFor(() => overlay.cues.slice(beforeDraft).find((cue) => cue.actionId === 'custom'), 2500, 'green test cue');
+    assert.equal(greenCue.params.custom.text, 'GREEN TEST');
+    assert.equal(greenCue.params.custom.style, 'green');
+    assert.equal(greenCue.params.overlayOffsetMs, 150);
+    assert.equal(greenCue.durationMs, 1800);
+    const greenStart = await waitFor(() => overlay.starts.find((message) => message.id === greenCue.id), 2500, 'green start message');
+    assert.ok(greenStart.startAt >= Date.now() - 50, 'positive timing produces a future startAt');
+    assert.equal(greenStart.advanceMs, undefined);
+    await wait(180);
+
+    // 4. Negative timing is sent as advanceMs so the overlay starts partway through the effect.
+    const beforeEarly = overlay.cues.length;
+    assert.equal(await mod.onPanelMessage({ type: 'testPreset', payload: { preset: draftEarly } }, panelContext), true);
+    const earlyCue = await waitFor(() => overlay.cues.slice(beforeEarly).find((cue) => cue.actionId === 'custom'), 2500, 'early test cue');
+    assert.equal(earlyCue.params.custom.text, 'HIT NOW');
+    assert.equal(earlyCue.params.overlayOffsetMs, -300);
+    const earlyStart = await waitFor(() => overlay.starts.find((message) => message.id === earlyCue.id), 2500, 'early start message');
+    assert.equal(earlyStart.advanceMs, 300, 'negative offset advances 300 ms into the visual');
+    await wait(180);
+
+    // 5. A sound.choice bound to Custom Effect resolves the saved preset by code.
+    const soundSignal = { type: 'sound.play', soundId: 'snd-green', name: 'Green horn', tags: [], volume: 0.8, source: 'deck', timestamp: Date.now() };
+    const beforeSound = overlay.cues.length;
+    assert.equal(await mod.onSignal(soundSignal, { ...ctx.context, choice: { action: 'custom', preset: 'my-green' }, test: false }), true);
+    const soundCue = await waitFor(() => overlay.cues.slice(beforeSound).find((cue) => cue.actionId === 'custom' && cue.params.custom.id === 'my-green' && cue.params.custom.text === 'GREEN TEST'), 2500, 'custom sound cue');
+    assert.equal(soundCue.params.custom.background, 'green');
+    const soundStart = await waitFor(() => overlay.starts.find((message) => message.id === soundCue.id), 2500, 'sound start message');
+    assert.ok(soundStart.startAt >= Date.now() - 50);
+    await wait(180);
+
+    // 6. Recent sounds are visible in state activity and can be tested from the panel.
+    state = lastState(posted);
+    assert.ok(state.activity.some((entry) => entry.soundId === 'snd-green' && entry.actionId === 'custom'), 'sound and custom effect appear in panel activity');
+    const beforeSoundTest = overlay.cues.length;
+    await mod.onPanelMessage({ type: 'testSound', payload: { soundId: 'snd-green' } }, panelContext);
+    const soundTestCue = await waitFor(() => overlay.cues.slice(beforeSoundTest).find((cue) => cue.actionId === 'custom'), 2500, 'panel testSound cue');
+    assert.equal(soundTestCue.params.custom.id, 'my-green');
+    await wait(180);
+
+    // 7. Delete from the panel removes it from file and state.
+    assert.equal(await mod.onPanelMessage({ type: 'deletePreset', payload: { id: 'early-banner' } }, panelContext), true);
+    state = lastState(posted);
+    assert.deepEqual(state.presets.map((preset) => preset.id), ['my-green']);
+    assert.equal(JSON.parse(fs.readFileSync(presetFile, 'utf8')).presets.length, 1);
+
+    // 8. Restart reloads saved presets into the runtime and panel state.
+    await mod.onDisable();
+    await mod.onEnable(ctx.context);
+    await mod.onPanelMessage({ type: 'ready' }, panelContext);
+    assert.deepEqual(lastState(posted).presets.map((preset) => preset.id), ['my-green']);
+    await mod.onDisable();
+  } finally {
+    overlay?.close();
+    await obs.close();
+    await mod.onDisable();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -10,30 +10,75 @@ The same shared engine also runs as a standalone companion app (Electron) for th
 Dock via a dock bridge. Both modes use one engine (`src/engine/camera-engine.ts`), one
 set of 16 action definitions (`src/core/actions.ts`) and one overlay (`src/overlay/`).
 
-- **Version:** `0.5.1` (manifest, package, tag `v0.5.1`).
+## What is new in 0.6.0: the guided panel, own effects and green-screen sync
+
+The release `panel.html` is a full visual redesign in the SideTone/Lumen ink-and-amber
+desk style. It follows one route in seven steps: **Start** (what is missing and the one
+next step), **Effects** (searchable gallery with thumbnails and an animated preview),
+**My effects** (make and save your own preset with a live preview), **Sound sync**
+(timing diagram, the exact chroma green `#00b140` and recent sounds with their effect),
+**Virtual camera**, collapsed **Advanced** (connection, OBS password, flash warning) and
+**Activity** (plain-language log). It fits 1280x720 and stacks at narrower widths,
+supports keyboard navigation and reduced motion, and keeps all inline CSS/JS with no
+network access.
+
+- **Custom Effect (17th choice, not a 17th built-in action).** Built-in actions stay 16.
+  `choice: { action: "custom", preset: "my-effect" }` resolves a saved preset. Presets
+  live in the extension data folder `camera-fx-presets.json` (and in
+  `camera-effects.json` under `presets` in the companion). The panel can create, edit,
+  duplicate, save, delete and test a preset without code or JSON. The editor exposes
+  name, up to 48 characters of headline text, up to 80 characters of subtext, layout
+  (banner, lower-third badge or green screen), background (dark, chroma green or
+  transparent), text and accent colours, duration (300 to 15000 ms) and timing offset
+  (-500 to 500 ms). Text is drawn as plain Canvas text only; no HTML, CSS or scripts are
+  accepted or stored. Values are escaped, length-capped and clamped on the panel and
+  again in the extension.
+- **Green-screen sync.** For the whole effect window the overlay fills the 1280x720
+  canvas with the exact solid colour `#00b140` (no fade on the green) and clears when
+  the effect ends on the sound signal. In OBS, add a Chroma Key filter to the Browser
+  Source `SideTone Camera FX Overlay` and set Key Color to `#00b140`. Camera FX cannot
+  add or change OBS filters safely: the allowed OBS requests do not include filter
+  changes, so that one-time step stays in OBS.
+- **Timing sync.** `overlayOffsetMs` now works from -500 to 500 ms. Positive values
+  delay the visual (`startAt` in the future); negative values let the visual hit sooner
+  by sending `advanceMs` so the overlay starts partway through the effect and ends
+  earlier. A per-sound `overlayOffsetMs` wins over the preset offset, which wins over
+  the global setting. The panel's Sound sync tab visualises this and My effects edits
+  the preset offset.
+- **Honest sound linking.** SideTone keeps per-sound choices in the host's **Per sound**
+  form above the panel. The panel cannot read the full sound library or write host
+  choices; it shows sounds that have reached Camera FX with their chosen effect and a
+  Test sound button. See the feature requests in
+  [docs/FEEDBACK-FOR-DOLFIJN004.md](docs/FEEDBACK-FOR-DOLFIJN004.md).
+- **Companion parity.** The stand-alone app stores the same presets under `presets` in
+  `camera-effects.json`, can add/duplicate/edit/delete them under Settings, and a
+  binding can be `{ soundId, actionId: "custom", preset: "code" }` under Bindings.
+
+- **Version:** `0.6.0` (manifest, package, tag `v0.6.0`).
 - **Repo:** `GekkeTovie/sidetone-camera-fx` (private for now; Dolfijn004 has access).
 - **Licence:** GPL-3.0-only (bundled OBS virtual camera module: GPL-2.0, libdshowcapture: LGPL-2.1).
 - **Target contract:** upstream `Dolfijn004/Sidetone` branch `extensions-infrastructure`
-  at `ff890bc` (v1.2.0). From 0.5.1 the release manifest declares the sandboxed `panel`
+  at `ff890bc` (v1.2.0). Since 0.5.1 the release manifest declares the sandboxed `panel`
   and every release zip includes `panel.html`.
   PR #25 on `GekkeTovie/soundboard` (`feat/extensions-panel-secrets`) is rebased onto
   `ff890bc` and retargeted to `extensions-infrastructure`:
   https://github.com/Dolfijn004/Sidetone/pull/25.
-- **Status:** package built and verified; tests green: `npm test` (`111 passed, 0 failed`),
-  real upstream 1.2.0 host test (`15 passed, 0 failed`) and fork panel host test
-  (`60 passed, 0 failed`). The bundled OBS Virtual Camera was registered, captured
-  through DirectShow with real frames from the companion writer (`boss-intro` effect on
-  a live Logitech StreamCam image), uninstalled and reinstalled on Windows. **Not yet
-  tested inside the real SideTone Electron window, with real OBS Studio, in the
-  Windows Camera app (not installed on this PC) or with a signed DLL.** See
-  [docs/TESTING.md](docs/TESTING.md) and [docs/VIRTUALCAM.md](docs/VIRTUALCAM.md).
+- **Status:** version 0.6.0, package built and verified; tests green: `npm test`
+  (`118 passed, 0 failed`), real desktop 1.2.0 branch host test (`64 passed,
+  0 failed`) and the panel opened in the real Sidetone 1.2.0 desktop test app
+  against mock OBS (saved a preset and tested it on the real overlay server). The
+  bundled OBS Virtual Camera was registered, captured through DirectShow with real
+  frames from the companion writer (`boss-intro` effect on a live Logitech StreamCam
+  image), uninstalled and reinstalled on Windows. **Not yet tested with real OBS
+  Studio, in the Windows Camera app (not installed on this PC) or with a signed
+  DLL.** See [docs/TESTING.md](docs/TESTING.md) and [docs/VIRTUALCAM.md](docs/VIRTUALCAM.md).
 
 ## How the real SideTone host calls Camera FX
 
 The branch contract is in `EXTENSIONS.md`; the summary for Camera FX is in
 [docs/SHELL-CONTRACT.md](docs/SHELL-CONTRACT.md).
 
-1. The host installs `sidetone-camera-fx-0.5.1.zip` from the index / GitHub Release,
+1. The host installs `sidetone-camera-fx-0.6.0.zip` from the index / GitHub Release,
    checks the manifest, version and sha256, and unpacks it under
    `extensions/sidetone-camera-fx/`. Upstream 1.2.0 validates the manifest without a
    `panel` field.
@@ -134,7 +179,7 @@ The branch manifest validator rejects unknown fields. Camera FX uses exactly the
 |---|---|
 | `id` | `sidetone-camera-fx` |
 | `name` | `Camera FX` |
-| `version` | `0.5.1` |
+| `version` | `0.6.0` |
 | `description` | `OBS camera effects triggered by sounds, with bundled OBS Virtual Camera source, filter and installer` |
 | `icon` | `icon.png` (repo root and zip root) |
 | `entry` | `main.mjs` (ESM bundle, only Node builtins + bundled `ws`; no `npm install` in the extension folder) |
@@ -155,11 +200,15 @@ Extension settings (flat, saved by SideTone in `extensions.json`):
 default 1200), `maxDurationMs` (1000–15000, default 15000), `overlayOffsetMs` (−500..500),
 `cleanPlateFile`, `autoStartVirtualCam` (`false`), `bossName` (`STREAM BOSS`),
 `testAction` (16 action ids, default `element-of-surprise`, used when Test is pressed
-without a chosen sound). `obsPasswordFile` is gone; the OBS password lives in the host
+without a chosen sound). `soundSettings.action` additionally accepts `custom`; the
+17th choice is resolved through `preset` or the bundled presets. `obsPasswordFile` is gone; the OBS password lives in the host
 secret store.
 
 Per-sound fields from `soundSettings` (all optional except the default `action`, and the
-engine clamps them again): `action` (16 action ids, default `element-of-surprise`),
+engine clamps them again): `action` (the 16 action ids plus `custom`, default
+`element-of-surprise`), `preset` (preset code, max 40 characters, used with `custom`),
+`overlayOffsetMs` (optional integer -500 to 500, no default so an empty field does not
+override a preset offset),
 `durationMs` (100–15000, no default so the action default applies when empty), Flashbang
 `flashOpacity` (0.05–0.65) and `flashPulses` (1–2), Instant Transmission `hideSeconds`
 (2–8), Boss Intro `bossName`, Censored `censoredBox.x/y/w/h` (0–1, w/h > 0). The branch
@@ -173,8 +222,8 @@ shape from local data.
 `npm run package:release` bundles `main.mjs`, copies the manifest, `icon.png`,
 `panel.html`, overlay assets, the complete `virtualcam/` folder (source, licences, DLLs,
 writer, setup helper and docs), README, LICENSE and a minimal `package.json` into
-`release/sidetone-camera-fx-0.5.1.zip`, writes
-`release/sidetone-camera-fx-0.5.1.zip.sha256` (`<sha256>  <filename>`) and updates
+`release/sidetone-camera-fx-0.6.0.zip`, writes
+`release/sidetone-camera-fx-0.6.0.zip.sha256` (`<sha256>  <filename>`) and updates
 `index.json` with the same sha256. The zip root contains:
 
 ```
@@ -194,14 +243,14 @@ change):
 cd sidetone-camera-fx
 npm run build
 npm run package:release
-node scripts/verify-package.mjs release/sidetone-camera-fx-0.5.1.zip --index index.json --version 0.5.1
-sha256sum release/sidetone-camera-fx-0.5.1.zip
-cat release/sidetone-camera-fx-0.5.1.zip.sha256
+node scripts/verify-package.mjs release/sidetone-camera-fx-0.6.0.zip --index index.json --version 0.6.0
+sha256sum release/sidetone-camera-fx-0.6.0.zip
+cat release/sidetone-camera-fx-0.6.0.zip.sha256
 cat index.json
 ```
 
 `index.json` in this repo is the prepared entry (`schemaVersion: 1`, `extensions[0]` with
-`repo`, `releaseTag: v0.5.1`, `asset`, `sha256`). Dolfijn's public index is
+`repo`, `releaseTag: v0.6.0`, `asset`, `sha256`). Dolfijn's public index is
 `extensions/index.json` in `Dolfijn004/Sidetone` on `main`. The branch `EXTENSIONS.md`
 says explicitly: do not add an entry for a private repository. Because this repo is
 private, no PR or entry is sent there yet. When the repo and release are public, the PR
@@ -272,7 +321,7 @@ dev flow only.
 
 ## Virtual camera (bundled, works without OBS Studio)
 
-Camera FX 0.5.1 ships OBS Studio 33.0.3's own `virtualcam-module` (GPL-2.0, x64 and
+Camera FX 0.6.0 ships OBS Studio 33.0.3's own `virtualcam-module` (GPL-2.0, x64 and
 x86) with complete source and licences, under `virtualcam/`. It registers as
 `OBS Virtual Camera` and uses the standard `OBSVirtualCamVideo` shared memory. See
 [docs/VIRTUALCAM.md](docs/VIRTUALCAM.md) and
@@ -352,6 +401,23 @@ Details and fallback behaviour: [docs/ACTIONS.md](docs/ACTIONS.md).
 
 ## Tests and evidence
 
+Camera FX 0.6.0 evidence is in `docs/evidence/`:
+
+- `panel-01-start.png` through `panel-07-activity.png`, `panel-08-narrow.png` and
+  `panel-09-narrow-presets.png`: the real release `panel.html` rendered in Electron at
+  each step, including a user-made `Party pop` preset saved from the form
+  (`_panel-capture.json` records the panel's `savePreset` and `testPreset` messages).
+- `custom-green-frame.png` and `_custom-sync-evidence.json`: a real overlay
+  BrowserWindow after `CameraHost.triggerSound` with a sound bound to a Custom Effect
+  green preset. Five canvas points read exactly `rgba(0,177,64,255)` = `#00b140`;
+  measured wall-clock frames show the green appearing at about 31 ms with offset 0,
+  delayed to about 313 ms with offset +300 ms, and ending at about 922 ms with offset
+  -300 ms on a 1200 ms preset (visible window about 918 ms, expected 900 ms).
+- Reproduce with:
+  `node_modules/electron/dist/electron.exe scripts/capture-panel-evidence.cjs` and
+  `node_modules/electron/dist/electron.exe scripts/capture-sync-evidence.cjs`.
+
+
 ```bash
 cd sidetone-camera-fx
 npm test                  # build + node --test tests/*.test.mjs
@@ -365,36 +431,41 @@ node scripts/sidetone-upstream-host-test.mjs
 SIDETONE_BRANCH_DIR=<checkout> node scripts/sidetone-branch-host-test.mjs
 ```
 
-Measured on 20-21 December 2026:
+Measured on 20-22 December 2026:
 
-- `npm test`: **111 tests, 111 pass, 0 fail** (includes extracting and running the
+- `npm test`: **118 tests, 118 pass, 0 fail** (includes extracting and running the
   release zip `main.mjs` against mock OBS and the overlay).
 - `npm run typecheck`: pass (strict TypeScript).
-- `node scripts/sidetone-upstream-host-test.mjs` against real
-  `upstream/extensions-infrastructure` @ `ff890bc` (v1.2.0) with the default release
-  zip: **15 passed, 0 failed**. Proves the upstream validator accepts the manifest with
-  `secrets` and no `panel`, real install, bundled virtual camera files present, encrypted
-  `obs-password`, settings, enable with `context.secrets.get`, `[vcam]` status log, OBS
-  Browser Source, Test action (`za-warudo`) + screenshot, mapped `sound.play` choice,
-  toggle off and clean removal (no password in logs).
-- `SIDETONE_BRANCH_DIR=<checkout at 7007464> node scripts/sidetone-branch-host-test.mjs`
-  against the old fork panel host `7007464` (branch backup
-  `backup/panel-secrets-7007464`): **60 passed, 0 failed** with the panel variant zip
-  in `release/panel/`. For that old validator the test writes a compatibility fixture
-  with the `secrets` declaration removed. The rebased PR branch
-  (`feat/extensions-panel-secrets` @ `a4a2f46`) has its own typecheck and
-  `npm test` **583 passed, 0 failed**, including new panel, protocol, panel relay and
-  Test sound choice tests.
+- `SIDETONE_BRANCH_DIR="C:/Users/TovieIT/Desktop/Sidetone-extensies" node
+  scripts/sidetone-branch-host-test.mjs` against the Sidetone 1.2.0 desktop branch
+  (`extensions-index-camera-fx` @ `3c0da1a`): **64 passed, 0 failed**. Covers the
+  panel file and CSP, secret store encryption, panel relay, Test with and without a
+  chosen sound, 0.6.0 `savePreset`/`deletePreset`/`testPreset` relay and the
+  install/enable/signal/error/`needs_setup` paths. The script also keeps the old
+  `createExtensionSecretStore` path for the earlier fork host.
+- **Real Sidetone 1.2.0 desktop test app:** installed 0.6.0 in `.test-profile`
+  against mock OBS on port 4455, opened the sandboxed panel and checked it shows
+  `Ready`; made and saved a green preset in the panel, confirmed it was written to
+  `extension-data/sidetone-camera-fx/camera-fx-presets.json`, then pressed Test on
+  overlay and saw a `custom` cue with 1200 ms reach a real overlay WebSocket client.
+  Evidence: `docs/evidence/app-panel-real.png` and `_app-panel-evidence.json`.
+- **Panel screenshots and sync measurement:**
+  `docs/evidence/panel-01-start.png` … `panel-09-narrow-presets.png` and
+  `_panel-capture.json`; `docs/evidence/custom-green-frame.png` and
+  `_custom-sync-evidence.json` (exact `#00b140`, normal green appears at ~5 ms and
+  clears at ~1408 ms; +300 ms late at ~314 ms; -300 ms early shows for ~899 ms).
+- The earlier upstream host test (`15 passed`) and local install simulation still
+  cover the upstream v1.2.0 validator and shell paths; the PR #25 branch
+  (`feat/extensions-panel-secrets`) has its own typecheck and **583 tests passing**.
 - **Real Windows virtual camera evidence:** `docs/evidence/vcam-placeholder.png`,
   `vcam-live-camera.png`, `vcam-boss-intro-effect.png`, `vcam-physical-camera.png` and
   `vcam-capture.json`; details in [docs/VIRTUALCAM.md](docs/VIRTUALCAM.md).
 
 **Not live tested:** real OBS Studio (not installed on this PC), the bundled virtual
 camera inside the Windows Camera app (Camera app not installed on this PC; DirectShow
-visibility proven with ffmpeg), a physical Stream Dock, the real Sidetone Electron
-window (host code is tested without its UI) and a signed DLL/installer. `npm run
-package:release` default zip hash changes when docs change; update `index.json` and
-release notes before publishing.
+visibility proven with ffmpeg), a physical Stream Dock and a signed DLL/installer.
+`npm run package:release` default zip hash changes when docs change; update
+`index.json` and release notes before publishing.
 
 ## More documentation
 
@@ -424,5 +495,5 @@ release notes before publishing.
    and legal review of the GPL distribution remain before public release.
 3. Repo/release visibility: repo is private. When public, open the PR for
    `extensions/index.json` in `Dolfijn004/Sidetone` (not before). Releases `v0.2.0`,
-   `v0.3.0`, `v0.4.0`, `v0.5.0` and `v0.5.1` are on this repo.
+   `v0.3.0`, `v0.4.0`, `v0.5.0` and `v0.6.0` are on this repo.
 4. Physical Stream Dock test for the standalone dock-bridge mode.

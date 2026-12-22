@@ -1480,11 +1480,124 @@
     reset(ctx);
   };
 
+  // Custom Effect (17th choice): safe preset values drawn on the canvas only.
+  // The chroma green is an exact solid fill (#00b140) for the whole duration so
+  // an OBS Chroma Key filter on the Browser Source removes it cleanly.
+  const CHROMA_GREEN = '#00b140';
+  function safeHex(value, fallback) {
+    return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+  }
+  function drawCustom(ctx, w, h, frame) {
+    const t = clamp(frame.elapsed / frame.duration, 0, 1);
+    const unit = Math.min(w, h);
+    const params = frame.params && typeof frame.params === 'object' ? frame.params : {};
+    const p = params.custom && typeof params.custom === 'object' ? params.custom : {};
+    const style = p.style === 'badge' || p.style === 'green' ? p.style : 'banner';
+    const background = style === 'green' ? 'green' : p.background === 'green' || p.background === 'transparent' ? p.background : 'dark';
+    const color = safeHex(p.color, '#fff3d6');
+    const accent = safeHex(p.accent, '#f2a43a');
+    const text = String(p.text || '').slice(0, 48);
+    const subtext = String(p.subtext || '').slice(0, 80);
+    const fadeIn = easeOut(clamp(t / 0.12, 0, 1));
+    const fadeOut = t > 0.86 ? clamp(1 - (t - 0.86) / 0.14, 0, 1) : 1;
+    const textAlpha = Math.min(fadeIn, fadeOut);
+
+    if (background === 'green') {
+      ctx.save();
+      reset(ctx);
+      ctx.fillStyle = CHROMA_GREEN;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    } else if (background === 'dark') {
+      opaqueBackdrop(ctx, w, h, '#10161f', '#05070b');
+    }
+
+    ctx.save();
+    alpha(ctx, clamp(textAlpha, 0, 1));
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    if (p.found === false) {
+      const boxW = Math.min(w * 0.72, 720);
+      const boxH = Math.min(h * 0.32, 190);
+      fillRound(ctx, cx - boxW / 2, cy - boxH / 2, boxW, boxH, 10, 'rgba(17, 22, 30, 0.92)', accent, 3);
+      drawText(ctx, text || 'Preset missing', cx, cy - boxH * 0.16, {
+        size: Math.max(18, unit * 0.045), weight: '800', color, stroke: '#12080a', strokeWidth: 3,
+      });
+      drawText(ctx, subtext, cx, cy + boxH * 0.17, {
+        size: Math.max(11, unit * 0.024), weight: '600', color: '#c9d2cc', stroke: 'rgba(0,0,0,0.55)', strokeWidth: 2,
+      });
+      ctx.restore();
+      reset(ctx);
+      return;
+    }
+
+    if (style === 'banner') {
+      if (background !== 'green') {
+        const reveal = h * 0.13 * fadeIn;
+        ctx.save();
+        ctx.fillStyle = '#05070a';
+        ctx.fillRect(0, 0, w, reveal);
+        ctx.fillRect(0, h - reveal, w, reveal);
+        ctx.restore();
+      }
+      if (text) {
+        drawText(ctx, text, cx, cy - (subtext ? unit * 0.035 : 0), {
+          size: Math.max(22, unit * 0.095), weight: '900', color,
+          stroke: background === 'green' ? accent : '#0b0d10', strokeWidth: Math.max(4, unit * 0.022),
+          shadow: background === 'green' ? undefined : 'rgba(0,0,0,0.65)', shadowBlur: unit * 0.035,
+        });
+      }
+      if (subtext) {
+        drawText(ctx, subtext, cx, cy + unit * 0.105, {
+          size: Math.max(13, unit * 0.038), weight: '600', color: background === 'green' ? accent : '#d8ded9',
+          stroke: background === 'green' ? '#ffffff' : 'rgba(0,0,0,0.55)', strokeWidth: 2,
+        });
+      }
+      ctx.save();
+      ctx.fillStyle = accent;
+      ctx.fillRect(cx - Math.min(w * 0.16, 180) * fadeIn, cy + unit * 0.175, Math.min(w * 0.32, 360) * fadeIn, Math.max(3, unit * 0.009));
+      ctx.restore();
+    } else if (style === 'badge') {
+      const boxW = Math.min(w * 0.58, 620);
+      const boxH = Math.max(70, unit * (subtext ? 0.24 : 0.18));
+      const boxY = h * 0.7 - boxH / 2;
+      fillRound(ctx, cx - boxW / 2, boxY, boxW, boxH, 8, background === 'green' ? 'rgba(7, 19, 13, 0.86)' : 'rgba(9, 13, 18, 0.88)', accent, Math.max(2, unit * 0.006));
+      if (text) {
+        drawText(ctx, text, cx, boxY + boxH * (subtext ? 0.36 : 0.5), {
+          size: Math.max(18, unit * 0.06), weight: '900', color, stroke: 'rgba(0,0,0,0.6)', strokeWidth: 3,
+        });
+      }
+      if (subtext) {
+        drawText(ctx, subtext, cx, boxY + boxH * 0.7, {
+          size: Math.max(12, unit * 0.03), weight: '600', color: '#c9d2cc', stroke: 'rgba(0,0,0,0.5)', strokeWidth: 2,
+        });
+      }
+    } else {
+      if (!text && !subtext) {
+        ctx.restore();
+        reset(ctx);
+        return;
+      }
+      if (text) {
+        drawText(ctx, text, cx, cy - (subtext ? unit * 0.04 : 0), {
+          size: Math.max(24, unit * 0.1), weight: '900', color, stroke: accent, strokeWidth: Math.max(4, unit * 0.024),
+        });
+      }
+      if (subtext) {
+        drawText(ctx, subtext, cx, cy + unit * 0.105, {
+          size: Math.max(13, unit * 0.038), weight: '700', color: accent, stroke: '#ffffff', strokeWidth: 2,
+        });
+      }
+    }
+    ctx.restore();
+    reset(ctx);
+  }
+
   // ------------------------------------------------------------------ entry
 
   function drawAction(ctx, w, h, frame) {
     if (!ctx || !frame) return;
-    const handler = HANDLERS[frame.actionId];
+    const handler = frame.actionId === 'custom' ? drawCustom : HANDLERS[frame.actionId];
     if (!handler) return;
     // The host sends elapsedMs/durationMs; the drawing code uses elapsed/duration.
     const elapsed = Number.isFinite(frame.elapsedMs) ? frame.elapsedMs : Number(frame.elapsed) || 0;

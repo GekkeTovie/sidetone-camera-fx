@@ -13,6 +13,7 @@ import type {
   CameraFxConfig,
 } from '../contracts.js';
 import { ACTIONS, actionById, isActionId } from './actions.js';
+import { normalizePresetList } from './presets.js';
 
 export const FLASH_MAX_OPACITY = 0.65;
 export const FLASH_MIN_COOLDOWN_MS = 1200;
@@ -33,6 +34,7 @@ export const DEFAULT_CONFIG: CameraFxConfig = {
     overlayHeight: 720,
   },
   bindings: [],
+  presets: [],
   actionSettings: {},
   flash: {
     maxOpacity: FLASH_MAX_OPACITY,
@@ -128,7 +130,9 @@ function normalizeBindings(value: unknown): Binding[] {
     if (!soundId || seen.has(soundId)) continue;
     if (!isActionId(raw.actionId)) continue;
     seen.add(soundId);
-    out.push({ soundId, actionId: raw.actionId });
+    const presetRaw = typeof raw.preset === 'string' ? raw.preset.trim() : '';
+    const preset = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(presetRaw) ? presetRaw.toLowerCase().slice(0, 40) : '';
+    out.push({ soundId, actionId: raw.actionId, ...(preset ? { preset } : {}) });
   }
   return out;
 }
@@ -171,6 +175,7 @@ export function normalizeConfig(input: unknown): CameraFxConfig {
       overlayHeight: intIn(obs.overlayHeight, defaults.obs.overlayHeight, 240, 2160),
     },
     bindings: normalizeBindings(raw.bindings),
+    presets: normalizePresetList(raw.presets),
     actionSettings: normalizeActionSettings(raw.actionSettings),
     flash: {
       maxOpacity: clamp(flash.maxOpacity, defaults.flash.maxOpacity, 0, FLASH_MAX_OPACITY),

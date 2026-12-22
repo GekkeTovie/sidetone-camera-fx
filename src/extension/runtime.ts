@@ -14,6 +14,7 @@ import { EventEmitter } from 'node:events';
 import type {
   CameraEngineOptions,
   CameraFxConfig,
+  CustomPreset,
   ExtensionActivation,
   ExtensionLogEntry,
   ExtensionPermission,
@@ -28,6 +29,7 @@ import type {
   TriggerSoundOptions,
 } from '../contracts.js';
 import { CameraEngine } from '../engine/camera-engine.js';
+import { normalizePresetList } from '../core/presets.js';
 import { EXTENSION_ID, normalizeExtensionSettings, normalizePerSoundChoice, normalizePerSoundMap, settingsToConfig } from './settings.js';
 import { adaptShellContext, type ShellAdapter } from './shell-adapter.js';
 
@@ -51,6 +53,8 @@ export type RuntimeOptions = {
   overlayDir?: string;
   /** Injectable for tests; defaults to the real shared CameraEngine. */
   engineFactory?: EngineFactory;
+  /** Custom effect presets loaded from the extension data folder or companion config. */
+  presets?: CustomPreset[];
 };
 
 type AwaitingVisible = {
@@ -76,6 +80,7 @@ export class CameraFxExtensionRuntime {
   private overlayUrl = '';
   private settings: ExtensionSettings;
   private perSound: Record<string, PerSoundChoice> = {};
+  private presets: CustomPreset[] = [];
   private status: ExtensionStatusReport = {
     state: 'off',
     code: 'OK',
@@ -94,6 +99,7 @@ export class CameraFxExtensionRuntime {
       options.engineFactory ??
       ((engineOptions: CameraEngineOptions) => new CameraEngine(engineOptions) as unknown as EngineLike);
     this.settings = normalizeExtensionSettings(null);
+    this.presets = normalizePresetList(options.presets ?? []);
   }
 
   get isActive(): boolean {
@@ -154,7 +160,7 @@ export class CameraFxExtensionRuntime {
       port: this.settings.overlayPort || 0,
       log: (line) => this.logRaw(line),
       configSource: 'memory',
-      initialConfig: settingsToConfig(this.settings, this.perSound),
+      initialConfig: settingsToConfig(this.settings, this.perSound, this.presets),
       autoConnect: false,
       writeHostFile: false,
       onConfigPersist: (config) => this.persistEngineConfig(config),
@@ -577,6 +583,49 @@ export class CameraFxExtensionRuntime {
     );
   }
 
+  /** Runs a concrete choice once (used by the panel Test button for draft presets). */
+  async testChoice(choice: PerSoundChoice): Promise<PlayResult> {
+    if (!this.active || !this.engine) {
+      return { accepted: false, actionId: choice?.actionId, reason: 'disabled', message: 'Camera FX is off.' };
+    }
+    const clean = normalizePerSoundChoice(choice);
+    if (!clean) return { accepted: false, reason: 'unknown', message: 'That camera action does not exist.' };
+    const ready = await this.ensureObsReady();
+    const receivedAt = Date.now();
+    if (!ready) {
+      const entry = this.pushLog({
+        at: receivedAt,
+        source: 'ui',
+        actionId: clean.actionId,
+        result: 'error',
+        message: 'OBS is not connected; the test action was not run.',
+        triggerAt: receivedAt,
+      });
+      this.shell.log(entry);
+      return { accepted: false, actionId: clean.actionId, reason: 'unavailable', message: 'OBS is not connected.' };
+    }
+    return this.dispatch(clean, {
+      soundId: `test:${clean.actionId}`,
+      soundName: 'Test trigger',
+      source: 'ui',
+      resultKind: 'test',
+      triggerAt: receivedAt,
+      receivedAt,
+      options: {
+        actionId: clean.actionId,
+        params: (clean.options ?? {}) as Record<string, unknown>,
+        receivedAt,
+        source: 'ui',
+      },
+    });
+  }
+
+  /** Replaces the preset list in memory and applies it to the shared engine. */
+  setPresets(presets: CustomPreset[]): void {
+    this.presets = normalizePresetList(presets);
+    this.applyConfig();
+  }
+
   // ------------------------------------------------------------------- panel
 
   /** Panel editor messages (#19). The shell forwards postMessage payloads here. */
@@ -635,7 +684,7 @@ export class CameraFxExtensionRuntime {
 
   private applyConfig(): void {
     if (!this.engine || !this.active) return;
-    this.engine.applyConfig(settingsToConfig(this.settings, this.perSound));
+    this.engine.applyConfig(settingsToConfig(this.settings, this.perSound, this.presets));
   }
 
   private persistEngineConfig(config: CameraFxConfig): void {

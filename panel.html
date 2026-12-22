@@ -5,294 +5,1722 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SideTone Camera FX · Panel</title>
   <style>
-    :root {
-      --ink-950: #070b0a;
-      --ink-900: #0c1210;
-      --ink-850: #111917;
-      --ink-800: #17211e;
-      --line: #26332e;
-      --line-strong: #3a4c45;
-      --text: #ece9df;
-      --text-dim: #a9b3ad;
-      --text-faint: #7d8a84;
-      --amber: #f2a43a;
-      --amber-strong: #ffbd63;
-      --amber-ink: #1b1204;
-      --amber-soft: #3a2a12;
-      --red: #e24b50;
-      --red-soft: #35161a;
-      --green: #7bd6ae;
-      --green-soft: #122b22;
-      --font-display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-      --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-      --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
-      --radius: 3px;
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { margin: 0; background: var(--ink-950); color: var(--text); }
-    body { font-family: var(--font-body); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
-    [hidden] { display: none !important; }
-    button, input { font: inherit; color: inherit; }
-    button { cursor: pointer; }
-    button:disabled { cursor: not-allowed; opacity: 0.5; }
-    :focus-visible { outline: 2px solid var(--amber-strong); outline-offset: 2px; }
-    .panel { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
-    .panel-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
-    .eyebrow { margin: 0 0 2px; color: var(--amber); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
-    .panel-title { margin: 0; font-family: var(--font-display); font-size: 22px; letter-spacing: 0.01em; }
-    .panel-lede { margin: 4px 0 0; color: var(--text-dim); max-width: 60ch; }
-    .head-side { display: flex; align-items: center; gap: 8px; }
-    .version { color: var(--text-faint); font-family: var(--font-mono); font-size: 12px; }
-    .status-pill { display: inline-flex; align-items: center; padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 12px; font-weight: 600; }
-    .status-pill[data-state="ready"] { color: var(--green); background: var(--green-soft); border-color: var(--green); }
-    .status-pill[data-state="error"] { color: #ffb1b3; background: var(--red-soft); border-color: var(--red); }
-    .status-pill[data-state="needs_setup"] { color: var(--amber-strong); background: var(--amber-soft); border-color: var(--amber); }
-    .card { background: var(--ink-900); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; }
-    .card-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-    .card h2 { margin: 0; font-family: var(--font-display); font-size: 15px; letter-spacing: 0.02em; }
-    .status-line { display: flex; gap: 8px; align-items: baseline; }
-    .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-faint); flex: none; }
-    .status-dot[data-state="ready"] { background: var(--green); }
-    .status-dot[data-state="error"] { background: var(--red); }
-    .status-dot[data-state="needs_setup"] { background: var(--amber); }
-    .status-message { margin: 0; color: var(--text); }
-    .error-box { border: 1px solid var(--red); background: var(--red-soft); border-radius: var(--radius); padding: 8px 10px; }
-    .error-box p { margin: 0; }
-    .error-title { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: #ffb1b3; }
-    .error-hint { color: var(--text-dim); margin-top: 2px !important; }
-    .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; }
-    .status-item { background: var(--ink-850); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 9px; }
-    .status-item dt { color: var(--text-faint); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
-    .status-item dd { margin: 2px 0 0; }
-    .is-ok { color: var(--green); }
-    .is-warn { color: var(--amber-strong); }
-    .is-bad { color: #ffb1b3; }
-    .field-label { display: block; font-weight: 600; margin-bottom: 4px; }
-    .copy-row { display: flex; gap: 8px; }
-    input[type="text"], input[type="password"] {
-      min-width: 0; flex: 1 1 auto; background: var(--ink-950); border: 1px solid var(--line-strong);
-      border-radius: var(--radius); padding: 7px 9px;
-    }
-    input[type="text"]:read-only { color: var(--text-dim); }
-    .mono { font-family: var(--font-mono); font-size: 12px; }
-    .field-hint { margin: 0; color: var(--text-faint); font-size: 12px; }
-    .btn { border: 1px solid var(--line-strong); background: var(--ink-800); border-radius: var(--radius); padding: 7px 11px; white-space: nowrap; }
-    .btn:hover:not(:disabled) { border-color: var(--amber); }
-    .btn-primary { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); font-weight: 700; }
-    .btn-quiet { background: transparent; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .password-row { display: flex; flex-wrap: wrap; gap: 8px; }
-    .password-row input { flex: 1 1 220px; }
-    .password-state { margin: 0; color: var(--text-dim); }
-    .password-state strong { color: var(--text); }
-    .notice { margin: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--ink-850); color: var(--text-dim); }
-    .notice[data-kind="ok"] { border-color: var(--green); color: var(--green); }
-    .notice[data-kind="error"] { border-color: var(--red); color: #ffb1b3; }
+/* Hallmark · v2.0.0 · custom: SideTone Camera FX panel, a compact broadcast desk in the SideTone/Lumen ink-and-amber system. */
+/* Critique: one signal path and one next step carry the first screen; the gallery, preset editor, sync desk, virtual camera and advanced details stay quiet tool surfaces. */
+/* waive: 10 (state pills and the timing bar are functional controls, not decoration); 13 (extension tool screen, not a marketing page). */
+:root {
+  --bg-950: #070b0a;
+  --bg-900: #0c1210;
+  --bg-850: #111917;
+  --bg-800: #17211e;
+  --bg-750: #1e2a26;
+  --line: #26332e;
+  --line-strong: #3a4c45;
+  --text: #ece9df;
+  --text-dim: #a9b3ad;
+  --text-faint: #7d8a84;
+  --amber: #f2a43a;
+  --amber-strong: #ffbd63;
+  --amber-ink: #1b1204;
+  --amber-soft: #3a2a12;
+  --red: #e24b50;
+  --red-soft: #35161a;
+  --red-ink: #ffb1b3;
+  --green: #7bd6ae;
+  --green-soft: #122b22;
+  --blue: #8dbcf5;
+  --blue-soft: #162333;
+  --chroma: #00b140;
+  --shadow: rgba(0, 0, 0, 0.35);
+  --scrim: rgba(7, 11, 10, 0.82);
+  --transparent: transparent;
+  --font-display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg-950); color: var(--text); overflow-x: clip; }
+body { font-family: var(--font-body); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+input[type="text"], input[type="password"], input[type="number"], select {
+  min-width: 0; width: 100%; background: var(--bg-950); border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm); padding: 8px 10px; color: var(--text);
+}
+input[type="range"] { width: 100%; accent-color: var(--amber); }
+input[type="color"] {
+  width: 44px; height: 34px; padding: 2px; background: var(--bg-950);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+}
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--amber-strong); outline-offset: 2px;
+}
+::selection { background: var(--amber); color: var(--amber-ink); }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; overflow-wrap: break-word; min-width: 0; }
+.shell { max-width: 1120px; margin: 0 auto; padding: var(--space-4); display: grid; gap: var(--space-3); }
+.topbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; }
+.brand { display: grid; gap: 2px; min-width: 0; }
+.brand h1 { font-size: 22px; letter-spacing: 0.01em; }
+.brand p { color: var(--text-dim); max-width: 66ch; }
+.head-side { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.version { color: var(--text-faint); font-family: var(--font-mono); font-size: 12px; }
+.pill {
+  display: inline-flex; align-items: center; padding: 3px 9px; border: 1px solid var(--line-strong);
+  border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.pill[data-state="ready"] { color: var(--green); background: var(--green-soft); border-color: var(--green); }
+.pill[data-state="error"] { color: var(--red-ink); background: var(--red-soft); border-color: var(--red); }
+.pill[data-state="needs_setup"] { color: var(--amber-strong); background: var(--amber-soft); border-color: var(--amber); }
+.pill[data-state="off"] { color: var(--text-dim); background: var(--bg-850); }
+.signal-strip {
+  display: flex; gap: var(--space-2); overflow-x: auto; padding: 7px 9px;
+  background: var(--bg-900); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  font-size: 13px; white-space: nowrap;
+}
+.signal-node { display: inline-flex; gap: var(--space-1); align-items: baseline; color: var(--text-dim); }
+.signal-node strong { color: var(--text); font-weight: 600; }
+.signal-node[data-ok="true"] strong { color: var(--green); }
+.signal-node[data-ok="false"] strong { color: var(--amber-strong); }
+.signal-sep { color: var(--text-faint); }
+.notice {
+  margin: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  background: var(--bg-850); color: var(--text-dim);
+}
+.notice[data-kind="ok"] { border-color: var(--green); color: var(--green); }
+.notice[data-kind="error"] { border-color: var(--red); color: var(--red-ink); }
+.tabs { display: flex; gap: var(--space-1); overflow-x: auto; border-bottom: 1px solid var(--line); padding-bottom: 1px; }
+.tab {
+  border: 1px solid var(--transparent); border-bottom: none; background: var(--transparent);
+  color: var(--text-dim); padding: 8px 11px; border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  white-space: nowrap; font-weight: 600;
+}
+.tab:hover { color: var(--text); background: var(--bg-850); }
+.tab[aria-selected="true"] { color: var(--amber-strong); background: var(--bg-900); border-color: var(--line); border-bottom-color: var(--bg-900); }
+.tab .step { font-family: var(--font-mono); font-size: 12px; color: var(--text-faint); margin-right: 5px; }
+.tab[aria-selected="true"] .step { color: var(--amber); }
+.tab-panel { display: grid; gap: var(--space-3); }
+.panel-card {
+  background: var(--bg-900); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: var(--space-4); display: grid; gap: var(--space-3); min-width: 0;
+}
+.panel-card.accent { border-left: 3px solid var(--amber); }
+.card-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
+.card-head h2 { font-size: 16px; }
+.card-head h3 { font-size: 14px; color: var(--text-dim); }
+.lede { color: var(--text-dim); max-width: 78ch; }
+.small { font-size: 13px; color: var(--text-faint); }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.row-between { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
+.stack { display: grid; gap: var(--space-2); min-width: 0; }
+.btn {
+  border: 1px solid var(--line-strong); background: var(--bg-800); border-radius: var(--radius-sm);
+  padding: 7px 11px; white-space: nowrap; font-weight: 600;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.btn:hover:not(:disabled) { border-color: var(--amber); background: var(--bg-750); }
+.btn-primary { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); }
+.btn-primary:hover:not(:disabled) { background: var(--amber-strong); border-color: var(--amber-strong); }
+.btn-quiet { background: var(--transparent); }
+.btn-danger { color: var(--red-ink); border-color: var(--red); background: var(--red-soft); }
+.btn-small { padding: 4px 8px; font-size: 13px; }
+.status-line { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
+.status-message { color: var(--text); font-weight: 600; }
+.error-box { border: 1px solid var(--red); background: var(--red-soft); border-radius: var(--radius-sm); padding: 10px 12px; display: grid; gap: 4px; }
+.error-code { font-family: var(--font-mono); font-size: 12px; color: var(--red-ink); }
+.error-hint { color: var(--text); }
+.status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: var(--space-2); margin: 0; }
+.status-item { background: var(--bg-850); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 7px 9px; }
+.status-item dt { color: var(--text-faint); font-size: 12px; }
+.status-item dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.is-ok { color: var(--green); }
+.is-warn { color: var(--amber-strong); }
+.is-bad { color: var(--red-ink); }
+.route { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.route li {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-2);
+  padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-850);
+}
+.route li[data-current="true"] { border-color: var(--amber); background: var(--amber-soft); }
+.route li[data-done="true"] { border-color: var(--green); }
+.route-num {
+  width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-strong);
+  display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 12px;
+}
+.route li[data-current="true"] .route-num { border-color: var(--amber); color: var(--amber-strong); }
+.route li[data-done="true"] .route-num { border-color: var(--green); color: var(--green); }
+.route strong { display: block; }
+.route span { color: var(--text-dim); font-size: 13px; }
+.copy-row { display: flex; gap: var(--space-2); }
+.copy-row input { flex: 1 1 auto; }
+.field-label { display: block; font-weight: 600; margin-bottom: 3px; }
+.field-hint { color: var(--text-faint); font-size: 12px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--space-3); }
+.form-field { display: grid; gap: 3px; min-width: 0; }
+.form-field.wide { grid-column: 1 / -1; }
+.gallery-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
+.search-input { max-width: 280px; }
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.filter-btn {
+  border: 1px solid var(--line); background: var(--transparent); color: var(--text-dim);
+  border-radius: 999px; padding: 4px 10px; font-size: 13px;
+}
+.filter-btn[aria-pressed="true"] { background: var(--amber-soft); border-color: var(--amber); color: var(--amber-strong); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--space-3); }
+.action-card {
+  text-align: left; background: var(--bg-850); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: var(--space-2); display: grid; gap: var(--space-2); color: inherit; min-width: 0;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.action-card:hover { border-color: var(--amber); background: var(--bg-800); }
+.action-card[aria-pressed="true"] { border-color: var(--amber); background: var(--amber-soft); }
+.action-card canvas, .preview-canvas {
+  width: 100%; aspect-ratio: 16 / 9; height: auto; display: block; border-radius: var(--radius-sm);
+  background: var(--bg-950); border: 1px solid var(--line);
+}
+.action-card h3 { font-size: 14px; }
+.action-card p { color: var(--text-dim); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.meta-row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.badge {
+  display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px;
+  padding: 1px 7px; font-size: 12px; color: var(--text-dim); background: var(--bg-900);
+}
+.badge.warn { border-color: var(--amber); color: var(--amber-strong); }
+.badge.ok { border-color: var(--green); color: var(--green); }
+.badge.bad { border-color: var(--red); color: var(--red-ink); }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.preset-layout { display: grid; grid-template-columns: minmax(210px, 0.75fr) minmax(0, 1.5fr); gap: var(--space-4); align-items: start; }
+.preset-list { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.preset-item {
+  width: 100%; text-align: left; border: 1px solid var(--line); background: var(--bg-850); color: inherit;
+  border-radius: var(--radius-sm); padding: 8px 10px; display: grid; gap: 2px;
+}
+.preset-item:hover { border-color: var(--amber); }
+.preset-item[aria-current="true"] { border-color: var(--amber); background: var(--amber-soft); }
+.preset-item strong { font-size: 14px; overflow-wrap: anywhere; }
+.preset-item span { color: var(--text-faint); font-size: 12px; }
+.preset-code {
+  font-family: var(--font-mono); font-size: 12px; color: var(--amber-strong);
+  background: var(--bg-950); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm);
+  padding: 5px 8px; overflow-wrap: anywhere;
+}
+.timeline-wrap { display: grid; gap: var(--space-2); }
+.timeline-track {
+  position: relative; height: 34px; background: var(--bg-950); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); overflow: hidden;
+}
+.timeline-sound { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--amber); }
+.timeline-visual { position: absolute; top: 7px; bottom: 7px; background: var(--green-soft); border: 1px solid var(--green); border-radius: var(--radius-sm); }
+.timeline-label { position: absolute; top: 9px; left: 8px; font-size: 12px; color: var(--text-dim); }
+.log-list { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.log-entry { border: 1px solid var(--line); background: var(--bg-850); border-radius: var(--radius-sm); padding: 8px 10px; display: grid; gap: 2px; }
+.log-entry[data-result="error"] { border-color: var(--red); }
+.log-entry[data-result="started"], .log-entry[data-result="test"] { border-color: var(--green); }
+.recent-list { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.recent-item { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; border: 1px solid var(--line); background: var(--bg-850); border-radius: var(--radius-sm); padding: 8px 10px; }
+details.advanced { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-850); padding: 0 12px; }
+details.advanced > summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+details.advanced > summary:hover { color: var(--amber-strong); }
+details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--space-3); }
+.kv { display: grid; grid-template-columns: minmax(130px, 0.6fr) minmax(0, 1.4fr); gap: 4px 12px; margin: 0; }
+.kv dt { color: var(--text-faint); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.warning-box { border: 1px solid var(--amber); background: var(--amber-soft); border-radius: var(--radius-sm); padding: 9px 11px; color: var(--text); }
+.green-swatch { display: inline-flex; align-items: center; gap: var(--space-2); }
+.green-chip { width: 34px; height: 20px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--chroma); display: inline-block; }
+.password-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.password-row input { flex: 1 1 220px; }
+@media (max-width: 760px) {
+  .shell { padding: var(--space-3); }
+  .detail-grid, .preset-layout { grid-template-columns: minmax(0, 1fr); }
+  .tabs { padding-bottom: 4px; }
+  .panel-card { padding: var(--space-3); }
+  .kv { grid-template-columns: minmax(0, 1fr); }
+  .kv dd { margin-bottom: var(--space-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .btn, .action-card { transition: none; }
+}
   </style>
 </head>
 <body>
-  <main class="panel" id="panel">
-    <header class="panel-head">
-      <div>
-        <p class="eyebrow">SideTone extension</p>
-        <h1 class="panel-title">SideTone Camera FX</h1>
-        <p class="panel-lede">Live status, overlay URL, a quick test and the OBS password for this extension. Settings and per-sound choices live in the forms above.</p>
+  <main class="shell" id="panel">
+    <header class="topbar">
+      <div class="brand">
+        <h1>SideTone Camera FX</h1>
+        <p>Effects on top of your live camera. SideTone plays the sound.</p>
       </div>
       <div class="head-side">
-        <span class="version" id="panel-version">v0.4.0</span>
-        <span class="status-pill" id="status-pill" data-state="off">Off</span>
+        <span class="version" id="panel-version">v0.6.0</span>
+        <span class="pill" id="status-pill" data-state="off"><span id="status-pill-text">Off</span></span>
       </div>
     </header>
 
+    <div class="signal-strip" id="signal-strip" aria-label="Connection path">
+      <span class="signal-node" id="sig-obs"><strong>OBS</strong> <span id="sig-obs-text">unknown</span></span>
+      <span class="signal-sep" aria-hidden="true">/</span>
+      <span class="signal-node" id="sig-scene"><strong>Scene</strong> <span id="sig-scene-text">unknown</span></span>
+      <span class="signal-sep" aria-hidden="true">/</span>
+      <span class="signal-node" id="sig-overlay"><strong>Overlay</strong> <span id="sig-overlay-text">unknown</span></span>
+      <span class="signal-sep" aria-hidden="true">/</span>
+      <span class="signal-node" id="sig-camera"><strong>Camera</strong> <span>always visible</span></span>
+    </div>
+
     <p class="notice" id="notice" role="status" aria-live="polite">Connecting to Camera FX…</p>
 
-    <section class="card" aria-labelledby="status-title">
-      <div class="card-head">
-        <h2 id="status-title">Status</h2>
-        <button type="button" class="btn btn-quiet" id="btn-refresh">Refresh</button>
-      </div>
-      <div class="status-line">
-        <span class="status-dot" id="status-dot" aria-hidden="true"></span>
-        <p class="status-message" id="status-message">Waiting for the extension…</p>
-      </div>
-      <div class="error-box" id="error-box" hidden>
-        <p class="error-title" id="error-code">ERROR</p>
-        <p id="error-message"></p>
-        <p class="error-hint" id="error-hint"></p>
-      </div>
-      <dl class="status-grid">
-        <div class="status-item"><dt>OBS</dt><dd id="obs-status">Unknown</dd></div>
-        <div class="status-item"><dt>Overlay</dt><dd id="overlay-status">Unknown</dd></div>
-        <div class="status-item"><dt>Last latency</dt><dd id="latency-status">—</dd></div>
-      </dl>
-      <div>
-        <label class="field-label" for="overlay-url">Overlay URL for the OBS Browser Source</label>
-        <div class="copy-row">
-          <input type="text" id="overlay-url" class="mono" readonly placeholder="Not started yet">
-          <button type="button" class="btn" id="btn-copy-url">Copy</button>
+    <nav class="tabs" role="tablist" aria-label="Camera FX steps">
+      <button type="button" class="tab" role="tab" id="tab-start" aria-controls="p-start" aria-selected="true" data-tab="start"><span class="step">1</span>Start</button>
+      <button type="button" class="tab" role="tab" id="tab-effects" aria-controls="p-effects" aria-selected="false" data-tab="effects"><span class="step">2</span>Effects</button>
+      <button type="button" class="tab" role="tab" id="tab-presets" aria-controls="p-presets" aria-selected="false" data-tab="presets"><span class="step">3</span>My effects</button>
+      <button type="button" class="tab" role="tab" id="tab-sync" aria-controls="p-sync" aria-selected="false" data-tab="sync"><span class="step">4</span>Sound sync</button>
+      <button type="button" class="tab" role="tab" id="tab-vcam" aria-controls="p-vcam" aria-selected="false" data-tab="vcam"><span class="step">5</span>Virtual camera</button>
+      <button type="button" class="tab" role="tab" id="tab-advanced" aria-controls="p-advanced" aria-selected="false" data-tab="advanced"><span class="step">6</span>Advanced</button>
+      <button type="button" class="tab" role="tab" id="tab-activity" aria-controls="p-activity" aria-selected="false" data-tab="activity"><span class="step">7</span>Activity</button>
+    </nav>
+
+    <section class="tab-panel" id="p-start" role="tabpanel" aria-labelledby="tab-start">
+      <div class="panel-card accent">
+        <div class="row-between">
+          <h2 id="start-heading">Your next step</h2>
+          <button type="button" class="btn btn-quiet btn-small" id="btn-refresh">Check again</button>
         </div>
-        <p class="field-hint">Put this URL in the Browser Source on the scene SideTone Camera FX. The token changes on every start.</p>
+        <div class="status-line">
+          <p class="status-message" id="status-message">Waiting for the extension…</p>
+        </div>
+        <div class="error-box" id="error-box" hidden>
+          <p class="error-code" id="error-code">ERROR</p>
+          <p id="error-message"></p>
+          <p class="error-hint" id="error-hint"></p>
+          <div class="row">
+            <button type="button" class="btn btn-primary" id="btn-error-action">Fix this</button>
+          </div>
+        </div>
+        <div class="row" id="start-actions">
+          <button type="button" class="btn btn-primary" id="btn-next-step">Continue</button>
+          <button type="button" class="btn" id="btn-test">Test configured effect</button>
+        </div>
+        <ol class="route" id="route-list">
+          <li id="route-1" data-current="true"><span class="route-num">1</span><div><strong>Turn on Camera FX in SideTone</strong><span>The switch is above this panel. The panel cannot turn the extension on.</span></div></li>
+          <li id="route-2"><span class="route-num">2</span><div><strong>Connect OBS</strong><span>Start OBS, enable its WebSocket server on port 4455, and add the OBS password if you use one.</span></div></li>
+          <li id="route-3"><span class="route-num">3</span><div><strong>Open the scene and Browser Source</strong><span>Camera FX makes the scene SideTone Camera FX and a Browser Source for the overlay.</span></div></li>
+          <li id="route-4"><span class="route-num">4</span><div><strong>Try an effect</strong><span>Pick an effect or make your own, then test it. The camera always stays visible underneath.</span></div></li>
+        </ol>
+      </div>
+
+      <div class="panel-card">
+        <div class="card-head">
+          <h2>Live status</h2>
+          <span class="small" id="test-action-label"></span>
+        </div>
+        <dl class="status-grid">
+          <div class="status-item"><dt>OBS</dt><dd id="obs-status">Unknown</dd></div>
+          <div class="status-item"><dt>Overlay</dt><dd id="overlay-status">Unknown</dd></div>
+          <div class="status-item"><dt>Last visible frame</dt><dd id="latency-status">—</dd></div>
+          <div class="status-item"><dt>Clean plate</dt><dd id="clean-plate-status">Not captured</dd></div>
+        </dl>
+        <div>
+          <label class="field-label" for="overlay-url">Overlay URL for the OBS Browser Source</label>
+          <div class="copy-row">
+            <input type="text" id="overlay-url" class="mono" readonly placeholder="Not started yet">
+            <button type="button" class="btn" id="btn-copy-url">Copy URL</button>
+          </div>
+          <p class="field-hint">This URL changes every time Camera FX starts because it contains a private session token. Put it in the Browser Source on the SideTone Camera FX scene.</p>
+        </div>
+        <div class="row">
+          <button type="button" class="btn" id="btn-clean-plate">Capture clean plate</button>
+          <button type="button" class="btn" id="btn-panic">Clear the overlay now</button>
+        </div>
+        <p class="field-hint">A clean plate is one picture of the empty room where you sit. It lets the disappear effects work. Without it those effects use a small smoke fallback and never cover your camera.</p>
       </div>
     </section>
 
-    <section class="card" aria-labelledby="actions-title">
-      <div class="card-head">
-        <h2 id="actions-title">Actions</h2>
-        <span class="field-hint" id="test-action-label"></span>
+    <section class="tab-panel" id="p-effects" role="tabpanel" aria-labelledby="tab-effects" hidden>
+      <div class="panel-card" id="effect-detail">
+        <div class="detail-grid">
+          <div class="stack">
+            <canvas id="selected-preview" class="preview-canvas" width="640" height="360" aria-label="Animated preview of the selected effect"></canvas>
+            <p class="small" id="selected-preview-note">Preview is a small simulation. Use Test to play it on the real overlay.</p>
+          </div>
+          <div class="stack">
+            <h2 id="selected-name">ELEMENT OF SURPRISE</h2>
+            <p class="lede" id="selected-description"></p>
+            <div class="meta-row" id="selected-meta"></div>
+            <div class="stack">
+              <h3>What you can change for one sound</h3>
+              <p class="small" id="selected-options"></p>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn-primary" id="btn-test-selected">Test this effect</button>
+              <button type="button" class="btn" id="btn-goto-sync">How sound and timing work</button>
+            </div>
+            <p class="small">To link a sound, open the Per sound section above this panel in SideTone and choose this effect. The host keeps per-sound choices.</p>
+          </div>
+        </div>
       </div>
-      <div class="actions">
-        <button type="button" class="btn btn-primary" id="btn-test">Test action</button>
-        <button type="button" class="btn" id="btn-clean-plate">Capture clean plate</button>
+
+      <div class="stack">
+        <div class="gallery-toolbar">
+          <label class="field-label" for="effect-search" style="margin:0">Find an effect</label>
+          <input type="search" id="effect-search" class="search-input" placeholder="Search by name or use" aria-label="Search effects">
+        </div>
+        <div class="filters" id="effect-filters" role="group" aria-label="Filter effects">
+          <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="filter-btn" data-filter="short" aria-pressed="false">Short</button>
+          <button type="button" class="filter-btn" data-filter="freeze" aria-pressed="false">Freeze</button>
+          <button type="button" class="filter-btn" data-filter="cleanplate" aria-pressed="false">Needs clean plate</button>
+          <button type="button" class="filter-btn" data-filter="flash" aria-pressed="false">Flash</button>
+          <button type="button" class="filter-btn" data-filter="overlay" aria-pressed="false">Overlays and text</button>
+        </div>
+        <div class="gallery" id="action-gallery"></div>
+        <p class="small" id="gallery-empty" hidden>No effect matches that search. Clear the search or choose All.</p>
       </div>
-      <p class="field-hint">The Test action uses the Test button action from the settings. The host Test button above can send a chosen sound choice as well.</p>
     </section>
 
-    <section class="card" aria-labelledby="password-title">
-      <div class="card-head">
-        <h2 id="password-title">OBS password</h2>
+    <section class="tab-panel" id="p-presets" role="tabpanel" aria-labelledby="tab-presets" hidden>
+      <div class="panel-card accent">
+        <div class="card-head">
+          <div>
+            <h2>Make your own effect</h2>
+            <p class="lede">Choose text, colours, a background or a solid chroma green screen, then set how long it shows and when it starts. Your text is drawn as plain text; no HTML, CSS or scripts are added. Saved presets live in the extension data folder, not in a soundpack.</p>
+          </div>
+        </div>
+        <p class="small">To use a saved preset on a sound: copy its code, open SideTone's Per sound section above, choose Custom Effect, paste the code in Custom preset code and save. For a quick try, use Test on overlay.</p>
       </div>
-      <p class="password-state" id="password-state">OBS password: <strong>Not set</strong></p>
-      <div class="password-row">
-        <input type="password" id="obs-password" autocomplete="off" spellcheck="false" placeholder="Enter the OBS WebSocket password" aria-label="OBS WebSocket password">
-        <button type="button" class="btn btn-primary" id="btn-save-password">Save password</button>
-        <button type="button" class="btn btn-quiet" id="btn-clear-password">Clear stored password</button>
+
+      <div class="panel-card">
+        <div class="preset-layout">
+          <div class="stack">
+            <div class="card-head">
+              <h2>Presets</h2>
+              <div class="row">
+                <button type="button" class="btn btn-small" id="btn-preset-new">New</button>
+                <button type="button" class="btn btn-small" id="btn-preset-copy">Duplicate</button>
+              </div>
+            </div>
+            <ul class="preset-list" id="preset-list"></ul>
+            <p class="small">Examples are starting points. Save one to keep it as your own preset.</p>
+          </div>
+
+          <div class="stack" id="preset-editor">
+            <div class="card-head">
+              <h2 id="preset-editor-title">Edit preset</h2>
+              <span class="badge" id="preset-saved-badge">Example</span>
+            </div>
+            <div class="detail-grid">
+              <div class="stack">
+                <canvas id="preset-preview" class="preview-canvas" width="640" height="360" aria-label="Live preview of the preset"></canvas>
+                <p class="small" id="preset-preview-note">This preview loops in your panel. Test on overlay shows the same values in the real OBS overlay.</p>
+                <p class="small">Preset code: <span class="preset-code" id="preset-code">my-effect</span></p>
+              </div>
+              <div class="stack">
+                <div class="form-grid">
+                  <div class="form-field wide">
+                    <label class="field-label" for="preset-name">Name</label>
+                    <input type="text" id="preset-name" maxlength="40" autocomplete="off" spellcheck="false">
+                  </div>
+                  <div class="form-field wide">
+                    <label class="field-label" for="preset-text">Headline text</label>
+                    <input type="text" id="preset-text" maxlength="48" autocomplete="off">
+                  </div>
+                  <div class="form-field wide">
+                    <label class="field-label" for="preset-subtext">Small second line</label>
+                    <input type="text" id="preset-subtext" maxlength="80" autocomplete="off">
+                  </div>
+                  <div class="form-field">
+                    <label class="field-label" for="preset-style">Layout</label>
+                    <select id="preset-style">
+                      <option value="banner">Banner</option>
+                      <option value="badge">Lower third badge</option>
+                      <option value="green">Green screen</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label class="field-label" for="preset-background">Background</label>
+                    <select id="preset-background">
+                      <option value="dark">Dark stage</option>
+                      <option value="green">Chroma green</option>
+                      <option value="transparent">Transparent over camera</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label class="field-label" for="preset-color">Text colour</label>
+                    <input type="color" id="preset-color" value="#fff3d6">
+                  </div>
+                  <div class="form-field">
+                    <label class="field-label" for="preset-accent">Accent colour</label>
+                    <input type="color" id="preset-accent" value="#f2a43a">
+                  </div>
+                  <div class="form-field">
+                    <label class="field-label" for="preset-duration">Duration in milliseconds</label>
+                    <input type="number" id="preset-duration" min="300" max="15000" step="50">
+                    <span class="field-hint">300 to 15000 ms.</span>
+                  </div>
+                  <div class="form-field">
+                    <label class="field-label" for="preset-offset">Timing offset in milliseconds</label>
+                    <input type="number" id="preset-offset" min="-500" max="500" step="10">
+                    <span class="field-hint">Negative lets it hit sooner; positive starts it later.</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn btn-primary" id="btn-preset-save">Save preset</button>
+                  <button type="button" class="btn" id="btn-preset-test">Test on overlay</button>
+                  <button type="button" class="btn" id="btn-preset-copy-code">Copy code</button>
+                  <button type="button" class="btn btn-danger" id="btn-preset-delete" hidden>Delete saved preset</button>
+                </div>
+                <p class="small" id="preset-save-hint">A saved preset can be chosen in SideTone's Per sound form with Custom Effect and this code.</p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <p class="field-hint">The password is sent to Camera FX and stored encrypted in SideTone's host secret store. It is never shown again and never goes into settings, logs or the overlay. Without a stored password, Camera FX uses the SIDETONE_OBS_PASSWORD environment variable.</p>
+    </section>
+
+    <section class="tab-panel" id="p-sync" role="tabpanel" aria-labelledby="tab-sync" hidden>
+      <div class="panel-card accent">
+        <h2>Sound and picture together</h2>
+        <p class="lede">SideTone starts the sound and sends a sound.play signal to Camera FX at the same moment. Camera FX starts the visual on that signal. The audio never goes through the overlay.</p>
+        <p class="small">Positive timing delays the visual; negative timing lets it hit sooner by skipping into the start of the effect. You can set timing globally in SideTone's settings, per sound in the Per sound form, or inside a custom preset. A per-sound value wins over the preset and global value.</p>
+        <div class="timeline-wrap">
+          <div class="timeline-track" aria-hidden="true">
+            <span class="timeline-sound" id="timeline-sound"></span>
+            <span class="timeline-visual" id="timeline-visual"></span>
+            <span class="timeline-label" id="timeline-label">Sound trigger at the amber line</span>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="sync-offset">Try a timing value in the diagram</label>
+            <input type="range" id="sync-offset" min="-500" max="500" step="10" value="0">
+            <span class="field-hint" id="sync-offset-hint">0 ms: the visual starts when the sound starts.</span>
+          </div>
+          <div class="row">
+            <button type="button" class="btn btn-small" id="btn-sync-to-preset">Open this timing in My effects</button>
+            <span class="small" id="sync-global-label">Global setting: 0 ms</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="card-head">
+          <h2>Green screen that follows the sound</h2>
+          <span class="green-swatch"><span class="green-chip" aria-hidden="true"></span><span class="mono">#00b140</span></span>
+        </div>
+        <p class="lede">Choose the Green screen layout in My effects. For the whole effect time the overlay fills your 1280x720 frame with one exact solid green colour, <span class="mono">#00b140</span>, without a fade on the green itself. The green disappears on the same signal end and your camera is visible again.</p>
+        <div class="stack">
+          <h3>One-time OBS step for chroma key</h3>
+          <p class="small">In OBS, select the source SideTone Camera FX Overlay, open Filters, add Chroma Key, and set Key Color to <span class="mono">#00b140</span>. Similarity and smoothness can stay at their defaults. The green is then removed and only your text stays over the camera.</p>
+          <p class="small">Camera FX cannot add or change OBS filters safely: the allowed OBS requests do not include filter changes. That step stays in OBS. See docs/FEEDBACK-FOR-DOLFIJN004.md.</p>
+          <div class="row">
+            <button type="button" class="btn" id="btn-open-green-template">Open green screen example</button>
+            <button type="button" class="btn" id="btn-test-green">Test green screen on overlay</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="card-head">
+          <h2>Recent sounds and their effects</h2>
+          <button type="button" class="btn btn-quiet btn-small" id="btn-sync-refresh">Refresh</button>
+        </div>
+        <p class="small">SideTone decides which effects are linked to sounds in the Per sound section above and sends that choice with every signal. The host does not give this panel the full sound library or the saved choices, so this list shows sounds after SideTone has sent them at least once. Use the host Test button above to test any saved sound choice.</p>
+        <ul class="recent-list" id="recent-sounds"></ul>
+        <p class="small" id="recent-empty" hidden>No sound has reached Camera FX yet. Play a mapped sound or use the Test button above; it will appear here with its effect and a Test button.</p>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="p-vcam" role="tabpanel" aria-labelledby="tab-vcam" hidden>
+      <div class="panel-card accent">
+        <div class="card-head">
+          <h2>Virtual camera</h2>
+          <button type="button" class="btn btn-quiet btn-small" id="btn-vcam-refresh">Refresh status</button>
+        </div>
+        <p class="lede">The bundled OBS Virtual Camera filter lets other apps use the camera image written by Camera FX. Install registers a machine-wide filter and needs the Windows administrator prompt.</p>
+        <dl class="status-grid" id="vcam-grid">
+          <div class="status-item"><dt>Status</dt><dd id="vcam-status">Checking…</dd></div>
+          <div class="status-item"><dt>64-bit filter</dt><dd id="vcam-64">Unknown</dd></div>
+          <div class="status-item"><dt>32-bit filter</dt><dd id="vcam-32">Unknown</dd></div>
+          <div class="status-item"><dt>Install folder</dt><dd id="vcam-target">Unknown</dd></div>
+        </dl>
+        <div class="row">
+          <button type="button" class="btn btn-primary" id="btn-vcam-install">Install virtual camera</button>
+          <button type="button" class="btn btn-danger" id="btn-vcam-uninstall">Remove virtual camera</button>
+        </div>
+        <p class="small" id="vcam-detail">Restart apps that already listed cameras after install or removal. The direct frame writer is in the stand-alone companion; the SideTone extension uses the OBS virtual camera when OBS is connected.</p>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="p-advanced" role="tabpanel" aria-labelledby="tab-advanced" hidden>
+      <div class="panel-card">
+        <h2>Advanced</h2>
+        <p class="lede">Connection, overlay and safety values. Change these in SideTone's settings form above; the panel shows what is active and handles the OBS password, the clean plate and the overlay URL.</p>
+
+        <details class="advanced">
+          <summary>Connection, scene and overlay</summary>
+          <div class="details-body">
+            <dl class="kv" id="settings-kv"></dl>
+            <div>
+              <label class="field-label" for="overlay-url-advanced">Overlay URL</label>
+              <div class="copy-row">
+                <input type="text" id="overlay-url-advanced" class="mono" readonly placeholder="Not started yet">
+                <button type="button" class="btn" id="btn-copy-url-advanced">Copy URL</button>
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" class="btn" id="btn-clean-plate-advanced">Capture clean plate</button>
+            </div>
+          </div>
+        </details>
+
+        <details class="advanced" id="details-password">
+          <summary>OBS password</summary>
+          <div class="details-body">
+            <p class="small" id="password-state">OBS password: <strong>Not set</strong></p>
+            <div class="password-row">
+              <input type="password" id="obs-password" autocomplete="off" spellcheck="false" placeholder="Enter the OBS WebSocket password" aria-label="OBS WebSocket password">
+              <button type="button" class="btn btn-primary" id="btn-save-password">Save password</button>
+              <button type="button" class="btn btn-quiet" id="btn-clear-password">Clear stored password</button>
+            </div>
+            <p class="small">The password goes to Camera FX and is stored encrypted in SideTone's secret store. It is never shown again and never goes into settings, logs or the overlay. Without a stored password, Camera FX uses the SIDETONE_OBS_PASSWORD environment variable.</p>
+          </div>
+        </details>
+
+        <details class="advanced">
+          <summary>Flash safety</summary>
+          <div class="details-body">
+            <div class="warning-box">
+              <p><strong>Photosensitivity warning.</strong> Bright flashes can cause discomfort for people with photosensitivity, migraine or epilepsy. Flashbang is off by default and must be enabled in SideTone's settings before it can run.</p>
+              <p class="small" style="margin-top:6px">Hard limits stay active even if a file is edited: at most 65% white, at most 2 pulses and at least 1.2 seconds between flashes.</p>
+            </div>
+            <dl class="kv" id="flash-kv"></dl>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="p-activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
+      <div class="panel-card">
+        <div class="card-head">
+          <h2>Activity</h2>
+          <button type="button" class="btn btn-quiet btn-small" id="btn-activity-refresh">Refresh</button>
+        </div>
+        <p class="lede">The latest lines from Camera FX in plain text. Technical codes appear only when something failed. The host keeps the last 20 lines per extension; passwords never appear here.</p>
+        <ul class="log-list" id="activity-list"></ul>
+        <p class="small" id="activity-empty" hidden>No activity yet. Turn on Camera FX or test an effect and lines will appear here.</p>
+      </div>
     </section>
   </main>
 
   <script>
     (function () {
       'use strict';
-      var els = {};
-      var state = { hasState: false, busy: false };
-      var timer = null;
+      var ACTIONS = [
+        { id: 'flashbang', name: 'Flashbang', short: 'Flashbang', description: 'An original alpha explosion, then a bounded white flash. Opt-in with a photosensitivity warning.', durationMs: 800, cooldownMs: 1200, optIn: true, needsCleanPlate: false, needsScreenshot: false, busyPolicy: 'restart', actionClass: 'flash', options: 'Duration, flash strength (up to 65%) and 1 or 2 pulses. Enabled globally in SideTone settings after the warning.' },
+        { id: 'element-of-surprise', name: 'ELEMENT OF SURPRISE', short: 'Surprise', description: 'A comic shock burst and a big text stamp over the live camera, with a short shake.', durationMs: 1500, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: false, busyPolicy: 'restart', actionClass: 'overlay', options: 'Duration and timing offset. Text is fixed.' },
+        { id: 'naruto-disappear', name: 'Naruto Disappear', short: 'Disappear', description: 'Freeze, smoke puff, empty room via the clean plate, then the live camera returns. Without a clean plate only a small smoke puff is drawn.', durationMs: 2000, cooldownMs: 0, optIn: false, needsCleanPlate: true, needsScreenshot: true, busyPolicy: 'restart', actionClass: 'cleanplate', options: 'Duration and timing offset. Needs a clean plate for the full effect.' },
+        { id: 'wood-log', name: 'Wood Log Substitution Jutsu', short: 'Wood Log', description: 'A smoke puff, an original wood log on the clean plate where the person stood, then smoke and the camera returns.', durationMs: 2500, cooldownMs: 0, optIn: false, needsCleanPlate: true, needsScreenshot: false, busyPolicy: 'ignore', actionClass: 'cleanplate', options: 'Duration and timing offset. Needs a clean plate for the full effect.' },
+        { id: 'instant-transmission', name: 'Dragon Ball Instant Transmission', short: 'Instant Transmission', description: 'An original two-finger gesture and aura appear, then the clean plate hides the person for 2 to 8 seconds before they pop back.', durationMs: 10000, cooldownMs: 0, optIn: false, needsCleanPlate: true, needsScreenshot: false, busyPolicy: 'ignore', actionClass: 'cleanplate', options: 'Hidden seconds (2 to 8) and timing offset. Needs a clean plate for the full effect.' },
+        { id: 'emergency-meeting', name: 'Emergency Meeting', short: 'Emergency Meeting', description: 'A freeze frame, a red pulsing rim and a big original emergency banner with a bean icon.', durationMs: 3500, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: true, busyPolicy: 'ignore', actionClass: 'freeze', options: 'Duration and timing offset.' },
+        { id: 'za-warudo', name: 'ZA WARUDO (Time Stop)', short: 'Time Stop', description: 'A sepia freeze frame with an original gold clock and scanline overlay for five seconds.', durationMs: 5000, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: true, busyPolicy: 'ignore', actionClass: 'freeze', options: 'Duration and timing offset.' },
+        { id: 'you-died', name: 'YOU DIED', short: 'YOU DIED', description: 'A desaturated freeze with a dark vignette and a big original YOU DIED title.', durationMs: 3000, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: true, busyPolicy: 'ignore', actionClass: 'freeze', options: 'Duration and timing offset.' },
+        { id: 'fake-bsod', name: 'Fake Blue Screen (BSOD)', short: 'Fake BSOD', description: 'A full-frame fake blue screen with a sad face and a fake progress bar. It never touches the real system.', durationMs: 3000, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: false, busyPolicy: 'ignore', actionClass: 'overlay', options: 'Duration and timing offset.' },
+        { id: 'rage-quit', name: 'Rage Quit / Table Flip', short: 'Rage Quit', description: 'The frame shakes, a red comic burst appears and an original controller flies across the screen.', durationMs: 2000, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: false, busyPolicy: 'restart', actionClass: 'overlay', options: 'Duration and timing offset.' },
+        { id: 'anime-power-up', name: 'Anime Power-Up (Speed Lines)', short: 'Power-Up', description: 'Black-and-white speed lines rush inward around a colored aura with a short zoom pulse.', durationMs: 2500, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: false, busyPolicy: 'ignore', actionClass: 'overlay', options: 'Duration and timing offset.' },
+        { id: 'buffering', name: 'Buffering / Lag Spike', short: 'Buffering', description: 'A pixelated freeze frame with a spinner and a fake "Buffering... 99%" label.', durationMs: 2500, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: true, busyPolicy: 'ignore', actionClass: 'freeze', options: 'Duration and timing offset.' },
+        { id: 'censored', name: 'Censored!', short: 'Censored', description: 'A mosaic patch over a configurable box, a black bar and a CENSORED stamp.', durationMs: 1800, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: false, busyPolicy: 'restart', actionClass: 'overlay', options: 'Duration, timing offset and the censor box (x, y, width, height as fractions of the frame).' },
+        { id: 'shock-punch-in', name: 'Shock Punch-In', short: 'Shock Punch-In', description: 'The last frame punches in at 1.35x with a white border, a comic exclamation burst and a quick snap back.', durationMs: 1200, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: true, busyPolicy: 'restart', actionClass: 'freeze', options: 'Duration and timing offset.' },
+        { id: 'boss-intro', name: 'Boss Intro', short: 'Boss Intro', description: 'Letterbox bars, a BOSS name card and a fake health bar draining over three seconds.', durationMs: 3000, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: false, busyPolicy: 'ignore', actionClass: 'overlay', options: 'Duration, timing offset and the boss name (up to 60 characters).' },
+        { id: 'togi-sunflower', name: 'Togi Sunflower', short: 'Togi Sunflower', description: 'Two original placeholder characters, one in a red-and-black mask hood and one smiling up at the sky, fade into an original sunflower. Use your own clip and a free sound.', durationMs: 3000, cooldownMs: 0, optIn: false, needsCleanPlate: false, needsScreenshot: false, busyPolicy: 'restart', actionClass: 'overlay', options: 'Duration and timing offset.' }
+      ];
+      var TEMPLATES = [
+        { id: 'green-screen-pop', name: 'Green screen pop', text: 'GREEN SCREEN', subtext: '', style: 'green', background: 'green', color: '#ffffff', accent: '#07130d', durationMs: 2000, offsetMs: 0 },
+        { id: 'stream-banner', name: 'Stream banner', text: 'NOW PLAYING', subtext: 'A new moment starts', style: 'banner', background: 'dark', color: '#fff3d6', accent: '#f2a43a', durationMs: 2200, offsetMs: 0 },
+        { id: 'gold-lower-third', name: 'Gold lower third', text: 'HELLO CHAT', subtext: 'Thanks for watching', style: 'badge', background: 'transparent', color: '#fff7e6', accent: '#ffb347', durationMs: 2600, offsetMs: 0 }
+      ];
+      var CHROMA = '#00b140';
+      var reduceMotion = false;
+      try { reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_e) { reduceMotion = false; }
 
+      var state = {
+        payload: null,
+        hasState: false,
+        replyTimer: null,
+        noticeHoldUntil: 0,
+        tab: 'start',
+        selectedAction: 'element-of-surprise',
+        filter: 'all',
+        search: '',
+        draft: null,
+        draftSaved: false,
+        syncOffset: 0,
+        animation: null,
+        previewStart: performance.now(),
+        timer: null
+      };
+      var els = {};
+
+      function $(id) { return document.getElementById(id); }
+      function make(tag, attrs, children) {
+        var node = document.createElement(tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function (key) {
+            if (key === 'text') node.textContent = attrs[key];
+            else if (key === 'className') node.className = attrs[key];
+            else if (key === 'dataset') Object.keys(attrs.dataset).forEach(function (dk) { node.dataset[dk] = attrs.dataset[dk]; });
+            else if (key.indexOf('on') === 0 && typeof attrs[key] === 'function') node.addEventListener(key.slice(2), attrs[key]);
+            else if (attrs[key] === true) node.setAttribute(key, '');
+            else if (attrs[key] === false || attrs[key] === undefined || attrs[key] === null) { /* skip */ }
+            else node.setAttribute(key, attrs[key]);
+          });
+        }
+        (children || []).forEach(function (child) { if (child) node.append(child); });
+        return node;
+      }
       function send(type, payload) {
         var message = { type: type };
         if (payload !== undefined) message.payload = payload;
         try {
           if (window.parent && window.parent !== window) window.parent.postMessage(message, '*');
-        } catch (_error) {
-          showNotice('Could not reach SideTone.', 'error');
-        }
+          else window.dispatchEvent(new CustomEvent('camera-fx-panel-message', { detail: message }));
+        } catch (_error) { showNotice('Could not reach SideTone.', 'error'); }
       }
-
       function showNotice(message, kind) {
         if (!els.notice) return;
         els.notice.textContent = message;
         els.notice.dataset.kind = kind || 'info';
       }
-
+      function panelCanEdit() {
+        var status = state.payload && state.payload.status && typeof state.payload.status === 'object' ? state.payload.status : {};
+        return status.state === 'ready' || status.state === 'needs_setup';
+      }
+      function sendAction(type, payload, pendingMessage, timeoutMessage) {
+        showNotice(pendingMessage, 'info');
+        send(type, payload);
+        if (state.replyTimer) clearTimeout(state.replyTimer);
+        state.replyTimer = setTimeout(function () {
+          if (els.notice && els.notice.textContent === pendingMessage) {
+            showNotice(timeoutMessage || 'SideTone did not answer. Turn Camera FX on in SideTone with the switch above this panel, then try again.', 'error');
+          }
+        }, 2500);
+      }
+      function clearReplyTimer() {
+        if (state.replyTimer) { clearTimeout(state.replyTimer); state.replyTimer = null; }
+      }
+      function boolText(value, yes, no) { return value ? yes : no; }
+      function fmtMs(value) {
+        if (typeof value !== 'number' || !isFinite(value)) return '—';
+        if (value >= 1000) return (Math.round(value / 100) / 10) + ' s';
+        return Math.round(value) + ' ms';
+      }
+      function fmtLatency(value) { return typeof value === 'number' && value >= 0 ? Math.round(value) + ' ms' : '—'; }
       function statusLabel(value) {
         if (value === 'ready') return 'Ready';
-        if (value === 'needs_setup') return 'Needs setup';
+        if (value === 'needs_setup' || value === 'needs-setup') return 'Needs setup';
         if (value === 'error') return 'Error';
         return 'Off';
       }
-
-      function errorHint(code) {
-        if (code === 'OBS_NOT_CONNECTED') return 'Start OBS and enable its WebSocket server on port 4455, then try again.';
-        if (code === 'OBS_AUTH_FAILED') return 'Check the OBS WebSocket password and save it here again.';
-        if (code === 'OVERLAY_PORT_IN_USE') return 'Pick another overlay port in the settings or close the program using this port.';
-        if (code === 'INVALID_CONFIG') return 'Check the settings form and save again.';
-        if (code === 'ASSET_MISSING') return 'Capture a clean plate or check the extension files.';
-        return 'Fix the problem and try again.';
+      function actionById(id) {
+        for (var i = 0; i < ACTIONS.length; i += 1) if (ACTIONS[i].id === id) return ACTIONS[i];
+        return null;
       }
-
-      function formatLatency(value) {
-        return typeof value === 'number' && value >= 0 ? Math.round(value) + ' ms' : '—';
+      function actionName(id) {
+        var a = actionById(id);
+        if (a) return a.name;
+        if (id === 'custom') return 'Custom Effect';
+        return id || 'No effect';
       }
-
-      function setButtonsDisabled(disabled) {
-        ['btn-test', 'btn-clean-plate', 'btn-save-password', 'btn-clear-password'].forEach(function (id) {
-          if (els[id]) els[id].disabled = disabled;
-        });
+      function errorHelp(code) {
+        if (code === 'OBS_NOT_CONNECTED') return { title: 'OBS is not connected', hint: 'Start OBS and enable its WebSocket server on port 4455. If you use a password, add it under Advanced, then check again.', action: 'Open OBS password', tab: 'advanced', focus: 'details-password' };
+        if (code === 'OBS_AUTH_FAILED') return { title: 'OBS refused the password', hint: 'Open Advanced, enter the OBS WebSocket password under OBS password, save it, then check again.', action: 'Open OBS password', tab: 'advanced', focus: 'details-password' };
+        if (code === 'OVERLAY_PORT_IN_USE') return { title: 'The overlay port is busy', hint: 'Close the other Camera FX instance or pick another overlay port in SideTone settings above, then check again.', action: 'Open Advanced', tab: 'advanced', focus: null };
+        if (code === 'INVALID_CONFIG') return { title: 'A setting needs attention', hint: 'Check the SideTone settings and Per sound forms above, save them, then check again.', action: 'Open Advanced', tab: 'advanced', focus: null };
+        if (code === 'ASSET_MISSING') return { title: 'An overlay file is missing', hint: 'Capture a clean plate again, or reinstall Camera FX from SideTone.', action: 'Capture clean plate', tab: 'start', actionId: 'clean-plate' };
+        return { title: 'Camera FX reported a problem', hint: 'Fix the problem described above and try again.', action: 'Check again', tab: 'start' };
       }
+      function statusDetail(payload) {
+        var status = payload && payload.status && typeof payload.status === 'object' ? payload.status : {};
+        return status.detail && typeof status.detail === 'object' ? status.detail : {};
+      }
+      function hasCleanPlate(payload) {
+        var settings = payload && payload.settings && typeof payload.settings === 'object' ? payload.settings : {};
+        return typeof settings.cleanPlateFile === 'string' && settings.cleanPlateFile.length > 0;
+      }
+      function currentTab() { return state.tab; }
 
+      // ------------------------------------------------------------- rendering
       function renderState(payload) {
         state.hasState = true;
-        if (timer) { clearTimeout(timer); timer = null; }
-        setButtonsDisabled(false);
+        clearReplyTimer();
+        if (state.timer) { clearTimeout(state.timer); state.timer = null; }
         if (!payload || typeof payload !== 'object') return;
+        state.payload = payload;
         var status = payload.status && typeof payload.status === 'object' ? payload.status : {};
         var stateName = status.state === 'ready' || status.state === 'needs_setup' || status.state === 'error' ? status.state : 'off';
         if (typeof payload.version === 'string' && payload.version) els.version.textContent = 'v' + payload.version;
-        els.pill.textContent = statusLabel(stateName);
         els.pill.dataset.state = stateName;
-        els.dot.dataset.state = stateName;
-        els.statusMessage.textContent = typeof status.message === 'string' && status.message ? status.message : 'No status received.';
+        els.pillText.textContent = statusLabel(stateName);
+        var message = typeof status.message === 'string' && status.message ? status.message : 'No status received.';
+        els.statusMessage.textContent = message;
 
         var code = typeof status.code === 'string' ? status.code : '';
         var isError = stateName === 'error';
         els.errorBox.hidden = !isError;
         if (isError) {
+          var info = errorHelp(code);
           els.errorCode.textContent = code || 'ERROR';
-          els.errorMessage.textContent = status.message || 'Camera FX reported an error.';
-          els.errorHint.textContent = errorHint(code);
+          els.errorMessage.textContent = message || info.title;
+          els.errorHint.textContent = info.hint;
+          els.errorAction.textContent = info.action;
+          els.errorAction.dataset.tab = info.tab || 'start';
+          els.errorAction.dataset.focus = info.focus || '';
+          els.errorAction.dataset.actionId = info.actionId || '';
         }
 
-        var detail = status.detail && typeof status.detail === 'object' ? status.detail : {};
+        var detail = statusDetail(payload);
         var obs = detail.obs && typeof detail.obs === 'object' ? detail.obs : null;
-        var obsText = 'Unknown';
-        var obsClass = '';
+        var obsText = 'Unknown'; var obsClass = ''; var obsOk = false;
         if (obs && typeof obs.status === 'string') {
-          if (obs.status === 'connected') {
-            obsText = obs.obsVersion ? 'Connected (OBS ' + obs.obsVersion + ')' : 'Connected';
-            obsClass = 'is-ok';
-          } else if (obs.status === 'connecting') {
-            obsText = 'Connecting…';
-            obsClass = 'is-warn';
-          } else if (obs.status === 'error') {
-            obsText = code === 'OBS_AUTH_FAILED' ? 'Wrong password' : 'Connection error';
-            obsClass = 'is-bad';
-          } else {
-            obsText = 'Not connected';
-            obsClass = 'is-warn';
-          }
-        } else if (code === 'OBS_AUTH_FAILED') {
-          obsText = 'Wrong password'; obsClass = 'is-bad';
-        } else if (code === 'OBS_NOT_CONNECTED') {
-          obsText = 'Not connected'; obsClass = 'is-warn';
-        }
+          if (obs.status === 'connected') { obsText = obs.obsVersion ? 'Connected (OBS ' + obs.obsVersion + ')' : 'Connected'; obsClass = 'is-ok'; obsOk = true; }
+          else if (obs.status === 'connecting') { obsText = 'Connecting…'; obsClass = 'is-warn'; }
+          else if (obs.status === 'error') { obsText = code === 'OBS_AUTH_FAILED' ? 'Wrong password' : 'Connection error'; obsClass = 'is-bad'; }
+          else { obsText = 'Not connected'; obsClass = 'is-warn'; }
+        } else if (code === 'OBS_AUTH_FAILED') { obsText = 'Wrong password'; obsClass = 'is-bad'; }
+        else if (code === 'OBS_NOT_CONNECTED') { obsText = 'Not connected'; obsClass = 'is-warn'; }
         els.obsStatus.textContent = obsText;
         els.obsStatus.className = obsClass;
 
         var overlay = detail.overlay && typeof detail.overlay === 'object' ? detail.overlay : null;
         var url = typeof payload.overlayUrl === 'string' ? payload.overlayUrl : (overlay && typeof overlay.url === 'string' ? overlay.url : '');
-        els.overlayUrl.value = url;
-        els.copyUrl.disabled = !url;
-        var overlayText = 'Unknown';
-        var overlayClass = '';
+        [els.overlayUrl, els.overlayUrlAdvanced].forEach(function (input) { input.value = url; });
+        [els.copyUrl, els.copyUrlAdvanced].forEach(function (button) { button.disabled = !url; });
+        var overlayText = 'Unknown'; var overlayClass = ''; var overlayOk = false;
         if (overlay) {
           if (overlay.ready) {
             var clients = Number(overlay.clients) || 1;
             overlayText = 'Active (' + clients + ' ' + (clients === 1 ? 'client' : 'clients') + ')';
-            overlayClass = 'is-ok';
-          } else {
-            overlayText = 'No Browser Source connected';
-            overlayClass = 'is-warn';
-          }
-        } else if (url) {
-          overlayText = 'URL known, status unknown';
-          overlayClass = 'is-warn';
-        }
+            overlayClass = 'is-ok'; overlayOk = true;
+          } else { overlayText = 'No Browser Source connected'; overlayClass = 'is-warn'; }
+        } else if (url) { overlayText = 'URL ready, Browser Source not connected yet'; overlayClass = 'is-warn'; }
         els.overlayStatus.textContent = overlayText;
         els.overlayStatus.className = overlayClass;
-        els.latencyStatus.textContent = formatLatency(detail.latencyMs);
+        els.latencyStatus.textContent = fmtLatency(detail.latencyMs);
+        var clean = hasCleanPlate(payload);
+        els.cleanPlateStatus.textContent = clean ? 'Captured' : 'Not captured';
+        els.cleanPlateStatus.className = clean ? 'is-ok' : 'is-warn';
 
+        els.sigObs.dataset.ok = String(obsOk);
+        els.sigObsText.textContent = obsOk ? 'connected' : 'waiting';
+        var sceneOk = obsOk && stateName === 'ready';
+        els.sigScene.dataset.ok = String(sceneOk);
+        els.sigSceneText.textContent = obsOk ? (sceneOk ? 'ready' : 'not ready') : 'waiting';
+        els.sigOverlay.dataset.ok = String(overlayOk);
+        els.sigOverlayText.textContent = overlayOk ? 'live' : (url ? 'waiting for source' : 'waiting');
+
+        var settings = payload.settings && typeof payload.settings === 'object' ? payload.settings : {};
+        els.testActionLabel.textContent = typeof payload.testAction === 'string' ? 'Configured Test button action: ' + actionName(payload.testAction) : '';
         var hasPassword = payload.hasPassword === true;
         els.passwordState.textContent = '';
         els.passwordState.append('OBS password: ');
         var strong = document.createElement('strong');
         strong.textContent = hasPassword ? 'Stored' : 'Not set';
         els.passwordState.append(strong);
-        els.testActionLabel.textContent = typeof payload.testAction === 'string' ? 'Configured action: ' + payload.testAction : '';
 
-        if (stateName === 'ready') showNotice('Camera FX is ready.', 'ok');
-        else if (stateName === 'error') showNotice(status.message || 'Camera FX reported an error.', 'error');
-        else if (stateName === 'off') showNotice('Camera FX is off. Turn it on in SideTone to use this panel.', 'info');
-        else showNotice('Camera FX needs setup before the panel can control it.', 'info');
+        renderRoute(stateName, code, obsOk, sceneOk, overlayOk, clean);
+        renderSettings(settings);
+        renderVcam(payload.vcam);
+        renderActivity(Array.isArray(payload.activity) ? payload.activity : []);
+        renderRecentSounds(Array.isArray(payload.activity) ? payload.activity : []);
+        renderPresetList();
+        if (state.draft) syncDraftSavedBadge();
+
+        if (performance.now() >= state.noticeHoldUntil) {
+          if (stateName === 'ready') showNotice(overlayOk ? 'Camera FX is ready. Pick an effect and test it.' : 'OBS is ready. Open the SideTone Camera FX scene in OBS so the Browser Source can connect to the overlay.', 'ok');
+          else if (stateName === 'error') showNotice(message || 'Camera FX reported an error. Open Start for the next step.', 'error');
+          else if (stateName === 'off') showNotice('Camera FX is off. Turn it on in SideTone to use this panel.', 'info');
+          else showNotice('Camera FX needs one more setup step before it can run effects.', 'info');
+        }
+        updateButtons();
+      }
+
+      function renderRoute(stateName, code, obsOk, sceneOk, overlayOk, clean) {
+        var status = state.payload && state.payload.status ? state.payload.status : {};
+        var steps = [els.route1, els.route2, els.route3, els.route4];
+        steps.forEach(function (node) { node.dataset.done = 'false'; node.dataset.current = 'false'; });
+        var current = 1;
+        var nextText = 'Open Effects';
+        var nextTab = 'effects';
+        var nextAction = null;
+        if (stateName === 'off') {
+          current = 1; nextText = 'Check again'; nextAction = 'refresh';
+        } else if (stateName === 'needs_setup') {
+          current = 2; nextText = 'Open Advanced'; nextTab = 'advanced';
+        } else if (!obsOk || stateName === 'error') {
+          current = 2;
+          if (code === 'OBS_AUTH_FAILED') { nextText = 'Open OBS password'; nextTab = 'advanced'; }
+          else if (code === 'OBS_NOT_CONNECTED') { nextText = 'Open OBS settings'; nextTab = 'advanced'; }
+          else if (code === 'ASSET_MISSING') { nextText = 'Capture clean plate'; nextAction = 'clean-plate'; nextTab = 'start'; }
+          else if (code === 'OVERLAY_PORT_IN_USE') { nextText = 'Open Advanced'; nextTab = 'advanced'; }
+          else { nextText = 'Open Advanced'; nextTab = 'advanced'; }
+        } else if (!sceneOk) {
+          current = 3; nextText = 'Open Advanced'; nextTab = 'advanced';
+        } else if (!overlayOk) {
+          current = 3; nextText = 'Copy overlay URL'; nextAction = 'copy-url'; nextTab = 'start';
+        } else {
+          current = 4; nextText = 'Choose an effect'; nextTab = 'effects';
+        }
+        steps.forEach(function (node, index) {
+          var step = index + 1;
+          node.dataset.done = String(step < current);
+          node.dataset.current = String(step === current);
+        });
+        els.startHeading.textContent = current === 1 ? 'Turn Camera FX on in SideTone' : current === 2 ? 'Connect OBS' : current === 3 ? (sceneOk ? 'Open the Overlay Browser Source' : 'Prepare the OBS scene') : 'Try an effect';
+        els.nextStep.textContent = nextText;
+        els.nextStep.dataset.tab = nextTab;
+        els.nextStep.dataset.actionId = nextAction || '';
+        els.nextStep.classList.toggle('btn-primary', current === 4 || current !== 2);
+        els.nextStep.disabled = current === 4 && !overlayOk;
+        els.route4.dataset.done = clean ? 'false' : 'false';
+      }
+
+      function renderSettings(settings) {
+        var kv = $('settings-kv');
+        kv.textContent = '';
+        var rows = [
+          ['OBS WebSocket', settings.obsUrl || 'ws://127.0.0.1:4455'],
+          ['OBS scene', settings.obsScene || 'SideTone Camera FX'],
+          ['Camera source', settings.cameraSource || 'Automatic (first camera or new source)'],
+          ['Browser Source', settings.overlayInputName || 'SideTone Camera FX Overlay'],
+          ['Overlay size', (settings.overlayWidth || 1280) + ' x ' + (settings.overlayHeight || 720)],
+          ['Overlay port', settings.overlayPort ? String(settings.overlayPort) : '0 (pick a free local port)'],
+          ['Global timing offset', fmtMs(settings.overlayOffsetMs || 0)],
+          ['Maximum duration', fmtMs(settings.maxDurationMs || 15000)],
+          ['Boss name', settings.bossName || 'STREAM BOSS'],
+          ['Clean plate file', settings.cleanPlateFile || 'Not captured'],
+          ['Start virtual camera', settings.autoStartVirtualCam ? 'Yes, when OBS connects' : 'No']
+        ];
+        rows.forEach(function (row) {
+          kv.append(make('dt', { text: row[0] }), make('dd', { text: String(row[1]) }));
+        });
+        var flashKv = $('flash-kv');
+        flashKv.textContent = '';
+        [
+          ['Flashbang enabled', settings.flashbangEnabled ? 'Yes' : 'No, off by default'],
+          ['Maximum flash strength', Math.round((settings.flashMaxOpacity || 0.65) * 100) + '%'],
+          ['Flash pulses', String(settings.flashPulses || 2)],
+          ['Flash cooldown', fmtMs(settings.flashCooldownMs || 1200)]
+        ].forEach(function (row) { flashKv.append(make('dt', { text: row[0] }), make('dd', { text: row[1] })); });
+        els.syncGlobalLabel.textContent = 'Global setting: ' + fmtMs(settings.overlayOffsetMs || 0);
+      }
+
+      function renderVcam(vcam) {
+        var supported = vcam && typeof vcam === 'object' && vcam.supported !== false;
+        var installed = vcam && vcam.installed === true;
+        var complete = vcam && vcam.complete === true;
+        var statusText = !vcam || typeof vcam !== 'object' ? 'Status not available' : !supported ? 'Not supported in this package' : installed && complete ? 'Registered' : installed ? 'Partly registered' : 'Not installed';
+        els.vcamStatus.textContent = statusText;
+        els.vcamStatus.className = installed && complete ? 'is-ok' : installed ? 'is-warn' : 'is-warn';
+        els.vcam64.textContent = vcam && typeof vcam === 'object' ? (vcam.dll64Exists ? 'Present' : 'Missing') : 'Unknown';
+        els.vcam64.className = vcam && vcam.dll64Exists ? 'is-ok' : 'is-warn';
+        els.vcam32.textContent = vcam && typeof vcam === 'object' ? (vcam.dll32Exists ? 'Present' : 'Missing') : 'Unknown';
+        els.vcam32.className = vcam && vcam.dll32Exists ? 'is-ok' : 'is-warn';
+        els.vcamTarget.textContent = vcam && typeof vcam === 'object' ? (vcam.target || 'Not registered') : 'Unknown';
+        els.vcamInstall.disabled = !!(vcam && vcam.installed && vcam.complete);
+        els.vcamUninstall.disabled = !(vcam && vcam.installed);
+        els.vcamDetail.textContent = vcam && vcam.error ? 'Last error: ' + vcam.error : 'Restart apps that already listed cameras after install or removal. The direct frame writer is in the stand-alone companion; the SideTone extension uses the OBS virtual camera when OBS is connected.';
+      }
+
+      function renderActivity(activity) {
+        var list = els.activityList;
+        list.textContent = '';
+        els.activityEmpty.hidden = activity.length > 0;
+        activity.slice().reverse().forEach(function (entry) {
+          if (!entry || typeof entry !== 'object') return;
+          var at = typeof entry.at === 'number' ? new Date(entry.at).toLocaleTimeString() : '';
+          var meta = [at, entry.source || '', entry.actionId ? actionName(entry.actionId) : '', entry.soundName || entry.soundId || '', typeof entry.latencyMs === 'number' ? entry.latencyMs + ' ms' : ''].filter(Boolean).join(' · ');
+          list.append(make('li', { className: 'log-entry', dataset: { result: entry.result || 'info' } }, [
+            make('strong', { text: entry.message || entry.result || 'Activity' }),
+            make('span', { className: 'small', text: meta })
+          ]));
+        });
+      }
+
+      function renderRecentSounds(activity) {
+        var list = els.recentSounds;
+        list.textContent = '';
+        var seen = {};
+        var rows = [];
+        activity.slice().reverse().forEach(function (entry) {
+          if (!entry || !entry.soundId || !entry.soundName && entry.soundId.indexOf('test:') === 0) return;
+          if (seen[entry.soundId]) return;
+          seen[entry.soundId] = true;
+          rows.push(entry);
+        });
+        rows = rows.slice(0, 8);
+        els.recentEmpty.hidden = rows.length > 0;
+        rows.forEach(function (entry) {
+          var label = entry.soundName || entry.soundId;
+          var resultText = entry.result === 'started' || entry.result === 'test' ? 'Last run: ' + actionName(entry.actionId) + (typeof entry.latencyMs === 'number' ? ' (' + entry.latencyMs + ' ms)' : '') : 'Last result: ' + (entry.result || 'info');
+          var button = make('button', { type: 'button', className: 'btn btn-small', text: 'Test sound' }, []);
+          button.addEventListener('click', function () {
+            showNotice('Testing ' + label + '…', 'info');
+            send('testSound', { soundId: entry.soundId });
+          });
+          list.append(make('li', { className: 'recent-item' }, [
+            make('div', { className: 'stack' }, [
+              make('strong', { text: label }),
+              make('span', { className: 'small', text: resultText + (entry.soundId ? ' · id ' + entry.soundId : '') })
+            ]),
+            button
+          ]));
+        });
+      }
+
+      // --------------------------------------------------------------- gallery
+      function drawBackdrop(ctx, w, h, top, bottom) {
+        var grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, top);
+        grad.addColorStop(1, bottom);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+      function drawPreview(ctx, w, h, actionId, elapsed, duration, custom) {
+        ctx.clearRect(0, 0, w, h);
+        if (actionId === 'custom' && custom) {
+          drawCustomPreview(ctx, w, h, elapsed, duration, custom);
+          return;
+        }
+        var action = actionById(actionId) || ACTIONS[1];
+        var t = duration > 0 ? Math.min(1, Math.max(0, elapsed / duration)) : 0;
+        var unit = Math.min(w, h);
+        var palette = {
+          flash: ['#3a2a12', '#0b0804', '#ffbd63', '#f2a43a'],
+          overlay: ['#162333', '#070b0a', '#8dbcf5', '#f2a43a'],
+          freeze: ['#24302b', '#070b0a', '#7bd6ae', '#ece9df'],
+          cleanplate: ['#2a1d33', '#08060c', '#c9a7f5', '#7bd6ae']
+        }[action.actionClass] || ['#162333', '#070b0a', '#8dbcf5', '#f2a43a'];
+        drawBackdrop(ctx, w, h, palette[0], palette[1]);
+        // Camera silhouette and live frame corners.
+        ctx.strokeStyle = palette[2];
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = Math.max(1, unit * 0.008);
+        ctx.strokeRect(w * 0.06, h * 0.12, w * 0.88, h * 0.76);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = palette[2];
+        ctx.globalAlpha = 0.18;
+        ctx.beginPath();
+        ctx.ellipse(w * 0.5, h * 0.78, w * 0.13, h * 0.34, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        // Class-specific simple movement.
+        if (action.actionClass === 'flash') {
+          var flash = Math.sin(Math.min(1, t * 2) * Math.PI);
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = Math.min(0.65, 0.65 * flash);
+          ctx.fillRect(0, 0, w, h);
+          ctx.globalAlpha = 1;
+        } else if (action.actionClass === 'freeze') {
+          ctx.strokeStyle = palette[3];
+          ctx.globalAlpha = 0.5;
+          for (var i = 0; i < 5; i += 1) {
+            ctx.beginPath();
+            ctx.moveTo(0, h * (0.2 + i * 0.15));
+            ctx.lineTo(w, h * (0.15 + i * 0.15) + Math.sin(t * 6 + i) * 8);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        } else if (action.actionClass === 'cleanplate') {
+          ctx.fillStyle = palette[3];
+          ctx.globalAlpha = 0.28;
+          ctx.beginPath();
+          ctx.arc(w * (0.25 + t * 0.5), h * 0.42, unit * (0.08 + t * 0.18), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.strokeStyle = palette[3];
+          ctx.lineWidth = unit * 0.02;
+          ctx.beginPath();
+          ctx.arc(w * 0.5, h * 0.5, unit * (0.12 + 0.05 * Math.sin(t * Math.PI)), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = palette[3];
+        ctx.font = '600 ' + Math.max(14, Math.round(unit * 0.095)) + 'px "Bahnschrift", "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(action.short.toUpperCase().slice(0, 18), w * 0.5, h * 0.52);
+        ctx.font = '600 ' + Math.max(10, Math.round(unit * 0.042)) + 'px "Segoe UI", sans-serif';
+        ctx.fillStyle = palette[2];
+        ctx.fillText(fmtMs(action.durationMs) + (action.needsCleanPlate ? ' · clean plate' : ''), w * 0.5, h * 0.64);
+      }
+      function normalizeHex(value, fallback) {
+        return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : fallback;
+      }
+      function drawCustomPreview(ctx, w, h, elapsed, duration, preset) {
+        var t = duration > 0 ? Math.min(1, Math.max(0, elapsed / duration)) : 0;
+        var unit = Math.min(w, h);
+        var style = preset.style === 'badge' || preset.style === 'green' ? preset.style : 'banner';
+        var background = style === 'green' ? 'green' : preset.background === 'green' || preset.background === 'transparent' ? preset.background : 'dark';
+        var color = normalizeHex(preset.color, '#fff3d6');
+        var accent = normalizeHex(preset.accent, '#f2a43a');
+        var fadeIn = Math.min(1, t / 0.12);
+        var fadeOut = t > 0.86 ? Math.max(0, 1 - (t - 0.86) / 0.14) : 1;
+        var textAlpha = Math.min(fadeIn, fadeOut);
+        if (background === 'green') {
+          ctx.fillStyle = CHROMA;
+          ctx.fillRect(0, 0, w, h);
+        } else if (background === 'dark') {
+          drawBackdrop(ctx, w, h, '#10161f', '#05070b');
+        } else {
+          ctx.clearRect(0, 0, w, h);
+          drawBackdrop(ctx, w, h, 'rgba(16,22,31,0.28)', 'rgba(5,7,11,0.42)');
+        }
+        ctx.save();
+        ctx.globalAlpha = textAlpha;
+        var cx = w / 2;
+        var cy = h / 2;
+        var text = String(preset.text || '').slice(0, 48);
+        var subtext = String(preset.subtext || '').slice(0, 80);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (style === 'banner') {
+          if (background !== 'green') {
+            ctx.fillStyle = '#05070a';
+            ctx.fillRect(0, 0, w, h * 0.13 * fadeIn);
+            ctx.fillRect(0, h - h * 0.13 * fadeIn, w, h * 0.13 * fadeIn);
+          }
+          if (text) {
+            ctx.font = '800 ' + Math.round(unit * (text.length > 16 ? 0.075 : 0.098)) + 'px "Bahnschrift", "Segoe UI", sans-serif';
+            ctx.lineWidth = Math.max(3, unit * 0.018);
+            ctx.strokeStyle = background === 'green' ? accent : '#0b0d10';
+            ctx.strokeText(text, cx, cy - (subtext ? unit * 0.035 : 0));
+            ctx.fillStyle = color;
+            ctx.fillText(text, cx, cy - (subtext ? unit * 0.035 : 0));
+          }
+          if (subtext) {
+            ctx.font = '600 ' + Math.round(unit * 0.036) + 'px "Segoe UI", sans-serif';
+            ctx.fillStyle = background === 'green' ? accent : '#d8ded9';
+            ctx.fillText(subtext, cx, cy + unit * 0.105);
+          }
+          ctx.fillStyle = accent;
+          ctx.fillRect(cx - Math.min(w * 0.16, 180) * fadeIn, cy + unit * 0.175, Math.min(w * 0.32, 360) * fadeIn, Math.max(2, unit * 0.009));
+        } else if (style === 'badge') {
+          var boxW = Math.min(w * 0.58, 620);
+          var boxH = Math.max(46, unit * (subtext ? 0.24 : 0.18));
+          var boxY = h * 0.7 - boxH / 2;
+          ctx.fillStyle = background === 'green' ? 'rgba(7,19,13,0.86)' : 'rgba(9,13,18,0.88)';
+          ctx.fillRect(cx - boxW / 2, boxY, boxW, boxH);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = Math.max(2, unit * 0.006);
+          ctx.strokeRect(cx - boxW / 2, boxY, boxW, boxH);
+          if (text) {
+            ctx.font = '800 ' + Math.round(unit * 0.058) + 'px "Bahnschrift", "Segoe UI", sans-serif';
+            ctx.fillStyle = color;
+            ctx.fillText(text, cx, boxY + boxH * (subtext ? 0.36 : 0.5));
+          }
+          if (subtext) {
+            ctx.font = '600 ' + Math.round(unit * 0.029) + 'px "Segoe UI", sans-serif';
+            ctx.fillStyle = '#c9d2cc';
+            ctx.fillText(subtext, cx, boxY + boxH * 0.7);
+          }
+        } else {
+          if (text) {
+            ctx.font = '800 ' + Math.round(unit * (text.length > 16 ? 0.075 : 0.1)) + 'px "Bahnschrift", "Segoe UI", sans-serif';
+            ctx.lineWidth = Math.max(3, unit * 0.021);
+            ctx.strokeStyle = accent;
+            ctx.strokeText(text, cx, cy - (subtext ? unit * 0.04 : 0));
+            ctx.fillStyle = color;
+            ctx.fillText(text, cx, cy - (subtext ? unit * 0.04 : 0));
+          }
+          if (subtext) {
+            ctx.font = '600 ' + Math.round(unit * 0.036) + 'px "Segoe UI", sans-serif';
+            ctx.fillStyle = accent;
+            ctx.fillText(subtext, cx, cy + unit * 0.105);
+          }
+        }
+        ctx.restore();
+        ctx.fillStyle = 'rgba(7,11,10,0.72)';
+        ctx.fillRect(w - Math.min(w * 0.38, 150), h - 24, Math.min(w * 0.38, 150), 18);
+        ctx.fillStyle = '#a9b3ad';
+        ctx.font = '600 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText((background === 'green' ? 'chroma ' + CHROMA : style === 'badge' ? 'lower third' : 'banner'), w - Math.min(w * 0.19, 75), h - 11);
+      }
+
+      function buildGallery() {
+        var gallery = els.gallery;
+        gallery.textContent = '';
+        ACTIONS.forEach(function (action) {
+          var canvas = make('canvas', { width: '320', height: '180', 'aria-hidden': 'true' });
+          var card = make('button', { type: 'button', className: 'action-card', dataset: { actionId: action.id }, 'aria-pressed': String(state.selectedAction === action.id) }, [
+            canvas,
+            make('h3', { text: action.name }),
+            make('p', { text: action.description })
+          ]);
+          var meta = make('div', { className: 'meta-row' }, [
+            make('span', { className: 'badge', text: fmtMs(action.durationMs) }),
+            make('span', { className: 'badge', text: action.actionClass === 'cleanplate' ? 'clean plate' : action.actionClass }),
+            action.needsScreenshot ? make('span', { className: 'badge', text: 'freeze' }) : null,
+            action.optIn ? make('span', { className: 'badge warn', text: 'opt-in' }) : null
+          ]);
+          card.append(meta);
+          card.addEventListener('click', function () { selectAction(action.id); });
+          card.dataset.canvas = '';
+          gallery.append(card);
+          var ctx = canvas.getContext('2d');
+          if (ctx) drawPreview(ctx, 320, 180, action.id, Math.min(action.durationMs * 0.45, 900), action.durationMs);
+          card._canvas = canvas;
+          card._ctx = ctx;
+        });
+        applyGalleryFilter();
+        updateSelectedAction();
+      }
+      function applyGalleryFilter() {
+        var query = state.search.trim().toLowerCase();
+        var any = false;
+        Array.prototype.forEach.call(els.gallery.children, function (card) {
+          var action = actionById(card.dataset.actionId);
+          if (!action) return;
+          var matchesFilter = state.filter === 'all' ||
+            (state.filter === 'short' && action.durationMs <= 2000) ||
+            (state.filter === 'freeze' && (action.actionClass === 'freeze' || action.needsScreenshot)) ||
+            (state.filter === 'cleanplate' && action.needsCleanPlate) ||
+            (state.filter === 'flash' && action.id === 'flashbang') ||
+            (state.filter === 'overlay' && action.actionClass === 'overlay' && action.id !== 'flashbang');
+          var matchesSearch = !query || (action.name + ' ' + action.short + ' ' + action.description + ' ' + action.id).toLowerCase().indexOf(query) >= 0;
+          var show = matchesFilter && matchesSearch;
+          card.hidden = !show;
+          if (show) any = true;
+        });
+        els.galleryEmpty.hidden = any;
+      }
+      function selectAction(id) {
+        if (!actionById(id)) return;
+        state.selectedAction = id;
+        Array.prototype.forEach.call(els.gallery.children, function (card) {
+          card.setAttribute('aria-pressed', String(card.dataset.actionId === id));
+        });
+        updateSelectedAction();
+      }
+      function updateSelectedAction() {
+        var action = actionById(state.selectedAction);
+        if (!action) return;
+        els.selectedName.textContent = action.name;
+        els.selectedDescription.textContent = action.description;
+        els.selectedMeta.textContent = '';
+        [
+          fmtMs(action.durationMs),
+          action.busyPolicy === 'restart' ? 'A second trigger restarts it' : 'A second trigger waits',
+          action.needsCleanPlate ? 'Needs a clean plate' : 'Works without a clean plate',
+          action.needsScreenshot ? 'Freezes a camera frame' : 'Draws over the live camera',
+          action.optIn ? 'Off until enabled in settings' : 'On by default'
+        ].forEach(function (label) { els.selectedMeta.append(make('span', { className: 'badge', text: label })); });
+        els.selectedOptions.textContent = action.options;
+      }
+
+      // --------------------------------------------------------------- presets
+      function normalizeDraft(input) {
+        var raw = input && typeof input === 'object' ? input : {};
+        var name = String(raw.name || 'My effect').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'My effect';
+        var id = String(raw.id || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || slug(name);
+        var style = raw.style === 'badge' || raw.style === 'green' ? raw.style : 'banner';
+        var background = style === 'green' ? 'green' : raw.background === 'green' || raw.background === 'transparent' ? raw.background : 'dark';
+        function intIn(value, fallback, min, max) {
+          var n = typeof value === 'number' && isFinite(value) ? value : fallback;
+          return Math.min(max, Math.max(min, Math.round(n)));
+        }
+        return {
+          id: id,
+          name: name,
+          text: String(raw.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48),
+          subtext: String(raw.subtext || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80),
+          style: style,
+          background: background,
+          color: normalizeHex(raw.color, '#fff3d6'),
+          accent: normalizeHex(raw.accent, '#f2a43a'),
+          durationMs: intIn(raw.durationMs, 2200, 300, 15000),
+          offsetMs: intIn(raw.offsetMs, 0, -500, 500)
+        };
+      }
+      function slug(value) {
+        return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'my-effect';
+      }
+      function savedPresets() {
+        if (!state.payload || !Array.isArray(state.payload.presets)) return [];
+        return state.payload.presets;
+      }
+      function uniqueId(desired, existing, exceptId) {
+        var base = slug(desired);
+        var taken = {};
+        existing.forEach(function (p) { if (p.id !== exceptId) taken[p.id] = true; });
+        if (!taken[base]) return base;
+        for (var n = 2; n < 1000; n += 1) if (!taken[base + '-' + n]) return base + '-' + n;
+        return base + '-' + Date.now().toString(36);
+      }
+      function setDraft(preset, saved, template) {
+        state.draft = normalizeDraft(preset);
+        state.draftSaved = Boolean(saved);
+        var inputs = {
+          'preset-name': state.draft.name,
+          'preset-text': state.draft.text,
+          'preset-subtext': state.draft.subtext,
+          'preset-style': state.draft.style,
+          'preset-background': state.draft.background,
+          'preset-color': state.draft.color,
+          'preset-accent': state.draft.accent,
+          'preset-duration': String(state.draft.durationMs),
+          'preset-offset': String(state.draft.offsetMs)
+        };
+        Object.keys(inputs).forEach(function (id) { var el = $(id); if (el) el.value = inputs[id]; });
+        updateDraftView();
+        renderPresetList();
+      }
+      function readDraftFromForm() {
+        var style = els.presetStyle.value;
+        var background = style === 'green' ? 'green' : els.presetBackground.value;
+        state.draft = normalizeDraft({
+          id: state.draft ? state.draft.id : slug(els.presetName.value),
+          name: els.presetName.value,
+          text: els.presetText.value,
+          subtext: els.presetSubtext.value,
+          style: style,
+          background: background,
+          color: els.presetColor.value,
+          accent: els.presetAccent.value,
+          durationMs: Number(els.presetDuration.value),
+          offsetMs: Number(els.presetOffset.value)
+        });
+        updateDraftView();
+      }
+      function updateDraftView() {
+        if (!state.draft) return;
+        els.presetBackground.disabled = state.draft.style === 'green';
+        els.presetStyle.value = state.draft.style;
+        els.presetBackground.value = state.draft.background;
+        els.presetCode.textContent = state.draft.id;
+        els.presetEditorTitle.textContent = state.draft.name;
+        els.presetSaveHint.textContent = state.draftSaved ? 'Saved. Use its code in SideTone\'s Per sound form with Custom Effect.' : 'Save to keep this preset in the extension data folder, then use its code in SideTone\'s Per sound form.';
+        els.presetDelete.hidden = !state.draftSaved;
+        syncDraftSavedBadge();
+      }
+      function syncDraftSavedBadge() {
+        if (!state.draft) return;
+        var found = savedPresets().some(function (p) { return p.id === state.draft.id; });
+        els.presetSavedBadge.textContent = found ? 'Saved' : 'Example or new';
+        els.presetSavedBadge.className = 'badge ' + (found ? 'ok' : 'warn');
+        if (found) els.presetDelete.hidden = false;
+      }
+      function renderPresetList() {
+        var list = els.presetList;
+        list.textContent = '';
+        var saved = savedPresets();
+        if (state.draft && saved.some(function (p) { return p.id === state.draft.id; })) state.draftSaved = true;
+        TEMPLATES.forEach(function (template) {
+          if (saved.some(function (p) { return p.id === template.id; })) return;
+          var item = make('button', { type: 'button', className: 'preset-item', dataset: { presetId: template.id }, 'aria-current': String(state.draft && state.draft.id === template.id) }, [
+            make('strong', { text: template.name }),
+            make('span', { text: 'Example · ' + fmtMs(template.durationMs) + (template.style === 'green' ? ' · chroma green' : ' · ' + template.style) })
+          ]);
+          item.addEventListener('click', function () { setDraft(template, false, true); });
+          list.append(make('li', null, [item]));
+        });
+        saved.forEach(function (preset) {
+          var item = make('button', { type: 'button', className: 'preset-item', dataset: { presetId: preset.id }, 'aria-current': String(state.draft && state.draft.id === preset.id) }, [
+            make('strong', { text: preset.name }),
+            make('span', { text: 'Saved · ' + fmtMs(preset.durationMs) + (preset.style === 'green' ? ' · chroma green' : ' · ' + preset.style) })
+          ]);
+          item.addEventListener('click', function () { setDraft(preset, true, false); });
+          list.append(make('li', null, [item]));
+        });
+        Array.prototype.forEach.call(list.querySelectorAll('.preset-item'), function (item) {
+          item.setAttribute('aria-current', String(Boolean(state.draft && item.dataset.presetId === state.draft.id)));
+        });
+      }
+      function currentDraftOrTemplate() {
+        if (state.draft) return state.draft;
+        return normalizeDraft(TEMPLATES[0]);
+      }
+      function openPresetTab(preset) {
+        setTab('presets');
+        if (preset) setDraft(preset, savedPresets().some(function (p) { return p.id === preset.id; }), false);
+        requestAnimationFrame(function () { startPreviewAnimation(); });
+      }
+
+      // -------------------------------------------------------------- timeline
+      function renderTimeline() {
+        var offset = state.syncOffset;
+        var range = 1000;
+        var center = 50;
+        var startPct = center + (offset / range) * 80;
+        var widthPct = 38;
+        var left = Math.max(2, Math.min(96 - widthPct, startPct));
+        els.timelineVisual.style.left = left + '%';
+        els.timelineVisual.style.width = widthPct + '%';
+        els.timelineSound.style.left = center + '%';
+        els.timelineLabel.textContent = offset === 0 ? 'Visual starts on the sound trigger' : offset > 0 ? 'Visual starts ' + offset + ' ms after the sound' : 'Visual hits ' + Math.abs(offset) + ' ms sooner by skipping the start';
+        els.syncOffsetHint.textContent = offset === 0 ? '0 ms: the visual starts when the sound starts.' : offset > 0 ? 'Positive: the visual starts ' + offset + ' ms later than the sound.' : 'Negative: the visual jumps ' + Math.abs(offset) + ' ms into the effect so it hits sooner.';
+      }
+
+      // --------------------------------------------------------------- update
+      function updateButtons() {
+        var payload = state.payload;
+        var status = payload && payload.status && typeof payload.status === 'object' ? payload.status : {};
+        var ready = status.state === 'ready';
+        ['btn-test', 'btn-clean-plate', 'btn-test-selected', 'btn-preset-test', 'btn-test-green', 'btn-clean-plate-advanced'].forEach(function (id) {
+          if (els[id]) els[id].disabled = !ready;
+        });
+        ['btn-save-password', 'btn-clear-password'].forEach(function (id) {
+          if (els[id]) els[id].disabled = false;
+        });
+      }
+
+      function copyText(value, okMessage) {
+        if (!value) { showNotice('Nothing to copy yet.', 'info'); return; }
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(value).then(function () { showNotice(okMessage, 'ok'); }).catch(function () { fallbackCopy(value, okMessage); });
+          return;
+        }
+        fallbackCopy(value, okMessage);
+      }
+      function fallbackCopy(value, okMessage) {
+        try {
+          var area = document.createElement('textarea');
+          area.value = value;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.append(area);
+          area.select();
+          var ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+          area.remove();
+          showNotice(ok ? okMessage : 'Copy failed. Select the text and copy it manually.', ok ? 'ok' : 'error');
+        } catch (_error) { showNotice('Copy failed. Select the text and copy it manually.', 'error'); }
+      }
+
+      function setTab(tab) {
+        state.tab = tab;
+        Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (button) {
+          var active = button.dataset.tab === tab;
+          button.setAttribute('aria-selected', String(active));
+          button.tabIndex = active ? 0 : -1;
+        });
+        ['start', 'effects', 'presets', 'sync', 'vcam', 'advanced', 'activity'].forEach(function (name) {
+          var panel = $('p-' + name);
+          if (panel) panel.hidden = name !== tab;
+        });
+        if (tab === 'effects' || tab === 'presets' || tab === 'sync') startPreviewAnimation();
+        else stopPreviewAnimation();
+      }
+
+      // ------------------------------------------------------------- animation
+      function startPreviewAnimation() {
+        stopPreviewAnimation();
+        state.previewStart = performance.now();
+        function drawFrame(now) {
+          var elapsedBase = now - state.previewStart;
+          if (state.tab === 'effects') {
+            var action = actionById(state.selectedAction);
+            if (action) {
+              var duration = action.durationMs;
+              var elapsed = reduceMotion ? duration * 0.45 : elapsedBase % duration;
+              var ctx = els.selectedPreview.getContext('2d');
+              if (ctx) drawPreview(ctx, 640, 360, action.id, elapsed, duration);
+            }
+          }
+          if (state.tab === 'presets') {
+            var draft = currentDraftOrTemplate();
+            var total = draft.durationMs;
+            var elapsedDraft = reduceMotion ? total * 0.4 : elapsedBase % total;
+            var ctx2 = els.presetPreview.getContext('2d');
+            if (ctx2) drawCustomPreview(ctx2, 640, 360, elapsedDraft, total, draft);
+          }
+          if (!reduceMotion) state.animation = requestAnimationFrame(drawFrame);
+        }
+        state.animation = requestAnimationFrame(drawFrame);
+      }
+      function stopPreviewAnimation() {
+        if (state.animation !== null) { cancelAnimationFrame(state.animation); state.animation = null; }
+      }
+
+      // ------------------------------------------------------------- listeners
+      function mount() {
+        [
+          'panel-version', 'status-pill', 'status-pill-text', 'notice', 'status-message', 'error-box', 'error-code',
+          'error-message', 'error-hint', 'btn-error-action', 'start-heading', 'btn-next-step', 'btn-refresh', 'btn-test',
+          'route-1', 'route-2', 'route-3', 'route-4', 'obs-status', 'overlay-status', 'latency-status', 'clean-plate-status',
+          'overlay-url', 'btn-copy-url', 'btn-clean-plate', 'btn-panic', 'test-action-label', 'selected-preview', 'selected-name',
+          'selected-description', 'selected-meta', 'selected-options', 'btn-test-selected', 'btn-goto-sync', 'effect-search',
+          'action-gallery', 'gallery-empty', 'effect-filters', 'preset-list', 'preset-editor-title', 'preset-saved-badge',
+          'preset-preview', 'preset-code', 'preset-name', 'preset-text', 'preset-subtext', 'preset-style', 'preset-background',
+          'preset-color', 'preset-accent', 'preset-duration', 'preset-offset', 'btn-preset-new', 'btn-preset-copy',
+          'btn-preset-save', 'btn-preset-test', 'btn-preset-copy-code', 'btn-preset-delete', 'preset-save-hint',
+          'timeline-sound', 'timeline-visual', 'timeline-label', 'sync-offset', 'sync-offset-hint', 'sync-global-label',
+          'btn-sync-to-preset', 'btn-open-green-template', 'btn-test-green', 'btn-sync-refresh', 'recent-sounds', 'recent-empty',
+          'vcam-status', 'vcam-64', 'vcam-32', 'vcam-target', 'vcam-detail', 'btn-vcam-refresh', 'btn-vcam-install', 'btn-vcam-uninstall',
+          'settings-kv', 'flash-kv', 'overlay-url-advanced', 'btn-copy-url-advanced', 'btn-clean-plate-advanced',
+          'password-state', 'obs-password', 'btn-save-password', 'btn-clear-password', 'activity-list', 'activity-empty',
+          'btn-activity-refresh', 'details-password'
+        ].forEach(function (id) { els[id] = $(id); });
+        els.version = els['panel-version'];
+        els.pill = els['status-pill'];
+        els.pillText = els['status-pill-text'];
+        els.notice = $('notice');
+        els.testActionLabel = $('test-action-label');
+        els.route1 = $('route-1');
+        els.route2 = $('route-2');
+        els.route3 = $('route-3');
+        els.route4 = $('route-4');
+        els.refresh = $('btn-refresh');
+        els.test = $('btn-test');
+        els.testSelected = $('btn-test-selected');
+        els.gotoSync = $('btn-goto-sync');
+        els.cleanPlate = $('btn-clean-plate');
+        els.presetName = $('preset-name');
+        els.presetText = $('preset-text');
+        els.presetSubtext = $('preset-subtext');
+        els.presetEditorEl = $('preset-editor');
+        els.presetSavedBadge = $('preset-saved-badge');
+        els.presetPreview = $('preset-preview');
+        els.statusMessage = $('status-message');
+        els.errorBox = $('error-box');
+        els.errorCode = $('error-code');
+        els.errorMessage = $('error-message');
+        els.errorHint = $('error-hint');
+        els.errorAction = $('btn-error-action');
+        els.startHeading = $('start-heading');
+        els.nextStep = $('btn-next-step');
+        els.obsStatus = $('obs-status');
+        els.overlayStatus = $('overlay-status');
+        els.latencyStatus = $('latency-status');
+        els.cleanPlateStatus = $('clean-plate-status');
+        els.overlayUrl = $('overlay-url');
+        els.copyUrl = $('btn-copy-url');
+        els.overlayUrlAdvanced = $('overlay-url-advanced');
+        els.copyUrlAdvanced = $('btn-copy-url-advanced');
+        els.sigObs = $('sig-obs');
+        els.sigObsText = $('sig-obs-text');
+        els.sigScene = $('sig-scene');
+        els.sigSceneText = $('sig-scene-text');
+        els.sigOverlay = $('sig-overlay');
+        els.sigOverlayText = $('sig-overlay-text');
+        els.selectedPreview = $('selected-preview');
+        els.selectedName = $('selected-name');
+        els.selectedDescription = $('selected-description');
+        els.selectedMeta = $('selected-meta');
+        els.selectedOptions = $('selected-options');
+        els.gallery = $('action-gallery');
+        els.galleryEmpty = $('gallery-empty');
+        els.presetList = $('preset-list');
+        els.presetStyle = $('preset-style');
+        els.presetBackground = $('preset-background');
+        els.presetColor = $('preset-color');
+        els.presetAccent = $('preset-accent');
+        els.presetDuration = $('preset-duration');
+        els.presetOffset = $('preset-offset');
+        els.presetCode = $('preset-code');
+        els.presetEditorTitle = $('preset-editor-title');
+        els.presetSaveHint = $('preset-save-hint');
+        els.presetDelete = $('btn-preset-delete');
+        els.presetMonth = null;
+        els.selectedPreviewCtx = els.selectedPreview ? els.selectedPreview.getContext('2d') : null;
+        els.presetPreviewCtx = $('preset-preview') ? $('preset-preview').getContext('2d') : null;
+        els.timelineVisual = $('timeline-visual');
+        els.timelineSound = $('timeline-sound');
+        els.timelineLabel = $('timeline-label');
+        els.syncOffset = $('sync-offset');
+        els.syncOffsetHint = $('sync-offset-hint');
+        els.syncGlobalLabel = $('sync-global-label');
+        els.recentSounds = $('recent-sounds');
+        els.recentEmpty = $('recent-empty');
+        els.vcamStatus = $('vcam-status');
+        els.vcam64 = $('vcam-64');
+        els.vcam32 = $('vcam-32');
+        els.vcamTarget = $('vcam-target');
+        els.vcamInstall = $('btn-vcam-install');
+        els.vcamUninstall = $('btn-vcam-uninstall');
+        els.vcamDetail = $('vcam-detail');
+        els.passwordState = $('password-state');
+        els.passwordInput = $('obs-password');
+        els.activityList = $('activity-list');
+        els.activityEmpty = $('activity-empty');
+
+        setTab('start');
+        buildGallery();
+        setDraft(TEMPLATES[0], false, true);
+        renderTimeline();
+
+        // Tabs: click and keyboard arrows.
+        Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (button, index, all) {
+          button.addEventListener('click', function () { setTab(button.dataset.tab); });
+          button.addEventListener('keydown', function (event) {
+            if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+            event.preventDefault();
+            var next = event.key === 'ArrowRight' ? (index + 1) % all.length : (index - 1 + all.length) % all.length;
+            all[next].focus();
+            setTab(all[next].dataset.tab);
+          });
+        });
+
+        els.refresh.addEventListener('click', function () { send('refresh'); });
+        els.nextStep.addEventListener('click', function () {
+          var action = els.nextStep.dataset.actionId;
+          if (action === 'refresh') { send('refresh'); return; }
+          if (action === 'copy-url') { copyText(els.overlayUrl.value, 'Overlay URL copied.'); return; }
+          if (action === 'clean-plate') { send('captureCleanPlate'); return; }
+          setTab(els.nextStep.dataset.tab || 'effects');
+        });
+        els.errorAction.addEventListener('click', function () {
+          var focus = els.errorAction.dataset.focus;
+          if (els.errorAction.dataset.actionId === 'clean-plate') { send('captureCleanPlate'); return; }
+          setTab(els.errorAction.dataset.tab || 'start');
+          if (focus) {
+            var detail = $(focus);
+            if (detail) detail.open = true;
+            if (focus === 'details-password' && els.passwordInput) els.passwordInput.focus();
+          }
+        });
+        els.test.addEventListener('click', function () {
+          showNotice('Testing the configured effect…', 'info');
+          send('test', {});
+        });
+        els.testSelected.addEventListener('click', function () {
+          showNotice('Testing ' + actionName(state.selectedAction) + '…', 'info');
+          send('test', { actionId: state.selectedAction });
+        });
+        els.gotoSync.addEventListener('click', function () { setTab('sync'); });
+        els.cleanPlate.addEventListener('click', function () { send('captureCleanPlate'); });
+        $('btn-clean-plate-advanced').addEventListener('click', function () { send('captureCleanPlate'); });
+        els.copyUrl.addEventListener('click', function () { copyText(els.overlayUrl.value, 'Overlay URL copied.'); });
+        els.copyUrlAdvanced.addEventListener('click', function () { copyText(els.overlayUrl.value, 'Overlay URL copied.'); });
+        $('btn-panic').addEventListener('click', function () {
+          showNotice('Clearing the overlay…', 'info');
+          send('panic');
+        });
+        $('btn-sync-refresh').addEventListener('click', function () { send('refresh'); });
+        $('btn-activity-refresh').addEventListener('click', function () { send('refresh'); });
+        $('btn-vcam-refresh').addEventListener('click', function () { send('vcamRefresh'); });
+        els.vcamInstall.addEventListener('click', function () {
+          showNotice('Installing the virtual camera. Approve the Windows prompt if it appears…', 'info');
+          send('vcamInstall');
+        });
+        els.vcamUninstall.addEventListener('click', function () {
+          showNotice('Removing the virtual camera…', 'info');
+          send('vcamUninstall');
+        });
+
+        $('effect-search').addEventListener('input', function (event) {
+          state.search = event.target.value || '';
+          applyGalleryFilter();
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('.filter-btn'), function (button) {
+          button.addEventListener('click', function () {
+            state.filter = button.dataset.filter || 'all';
+            Array.prototype.forEach.call(document.querySelectorAll('.filter-btn'), function (other) {
+              other.setAttribute('aria-pressed', String(other === button));
+            });
+            applyGalleryFilter();
+          });
+        });
+
+        // Preset editor inputs.
+        ['preset-name', 'preset-text', 'preset-subtext', 'preset-style', 'preset-background', 'preset-color', 'preset-accent', 'preset-duration', 'preset-offset'].forEach(function (id) {
+          $(id).addEventListener('input', function () {
+            readDraftFromForm();
+            if (id === 'preset-name' && !state.draftSaved) {
+              state.draft.id = uniqueId(els.presetName.value, savedPresets(), '');
+            }
+            updateDraftView();
+          });
+          $(id).addEventListener('change', function () {
+            readDraftFromForm();
+            updateDraftView();
+          });
+        });
+        $('btn-preset-new').addEventListener('click', function () {
+          var existing = savedPresets();
+          setDraft({ id: uniqueId('my-effect', existing, ''), name: 'My effect', text: 'STREAM MOMENT', subtext: '', style: 'banner', background: 'dark', color: '#fff3d6', accent: '#f2a43a', durationMs: 2200, offsetMs: 0 }, false, false);
+        });
+        $('btn-preset-copy').addEventListener('click', function () {
+          var source = currentDraftOrTemplate();
+          var existing = savedPresets();
+          var copy = normalizeDraft(source);
+          copy.id = uniqueId(copy.id + '-copy', existing, '');
+          copy.name = (copy.name + ' copy').slice(0, 40);
+          setDraft(copy, false, false);
+          showNotice('Copied into a new preset. Save it to keep it.', 'info');
+        });
+        $('btn-preset-save').addEventListener('click', function () {
+          readDraftFromForm();
+          if (!state.draft) return;
+          if (!panelCanEdit()) { showNotice('Camera FX is off in SideTone. Turn it on with the switch above this panel, then save the preset.', 'error'); return; }
+          if (!state.draftSaved) state.draft.id = uniqueId(state.draft.id, savedPresets(), '');
+          sendAction('savePreset', { preset: state.draft }, 'Saving preset…', 'Saving did not answer. Turn Camera FX on in SideTone and try again.');
+        });
+        $('btn-preset-delete').addEventListener('click', function () {
+          if (!state.draft) return;
+          if (!panelCanEdit()) { showNotice('Camera FX is off in SideTone. Turn it on with the switch above this panel, then delete the preset.', 'error'); return; }
+          sendAction('deletePreset', { id: state.draft.id }, 'Deleting preset…', 'Deleting did not answer. Turn Camera FX on in SideTone and try again.');
+          state.draftSaved = false;
+        });
+        $('btn-preset-test').addEventListener('click', function () {
+          readDraftFromForm();
+          if (!state.draft) return;
+          sendAction('testPreset', { preset: state.draft }, 'Testing preset on the overlay…', 'The test did not answer. Turn Camera FX on in SideTone and try again.');
+        });
+        $('btn-preset-copy-code').addEventListener('click', function () {
+          readDraftFromForm();
+          copyText(state.draft ? state.draft.id : '', 'Preset code copied.');
+        });
+
+        // Sync tab.
+        els.syncOffset.addEventListener('input', function () {
+          state.syncOffset = Number(els.syncOffset.value) || 0;
+          renderTimeline();
+        });
+        $('btn-sync-to-preset').addEventListener('click', function () {
+          openPresetTab(null);
+          if (state.draft) {
+            els.presetOffset.value = String(state.syncOffset);
+            readDraftFromForm();
+            updateDraftView();
+            showNotice('Timing value placed in the preset editor. Save the preset to keep it.', 'info');
+          }
+        });
+        $('btn-open-green-template').addEventListener('click', function () {
+          openPresetTab(TEMPLATES[0]);
+        });
+        $('btn-test-green').addEventListener('click', function () {
+          sendAction('testPreset', { preset: normalizeDraft(TEMPLATES[0]) }, 'Testing the green screen preset on the overlay…', 'The test did not answer. Turn Camera FX on in SideTone and try again.');
+        });
+
+        // Password and clean plate.
+        $('btn-save-password').addEventListener('click', function () {
+          var password = els.passwordInput.value;
+          if (!password) { showNotice('Enter the OBS password first.', 'error'); return; }
+          els.passwordInput.value = '';
+          sendAction('setObsPassword', { password: password }, 'Saving the OBS password…', 'Saving the password did not answer. Turn Camera FX on in SideTone and try again.');
+        });
+        $('btn-clear-password').addEventListener('click', function () {
+          sendAction('clearObsPassword', undefined, 'Removing the stored OBS password…', 'Removing the password did not answer. Turn Camera FX on in SideTone and try again.');
+        });
+
+        window.addEventListener('message', onMessage);
+        window.addEventListener('camera-fx-panel-test-state', function (event) {
+          if (event && event.detail) renderState(event.detail);
+        });
+        send('ready');
+        state.timer = setTimeout(function () {
+          if (state.hasState) return;
+          showNotice('The extension is off or not ready. Turn it on in SideTone to use this panel.', 'info');
+          els.statusMessage.textContent = 'Camera FX is not active.';
+          updateButtons();
+        }, 1200);
       }
 
       function onMessage(event) {
@@ -300,95 +1728,11 @@
         if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
         if (data.type === 'state') renderState(data.payload);
         else if (data.type === 'notice') {
+          clearReplyTimer();
           var payload = data.payload && typeof data.payload === 'object' ? data.payload : {};
+          state.noticeHoldUntil = performance.now() + 3500;
           showNotice(typeof payload.message === 'string' ? payload.message : '', payload.kind || 'info');
         }
-      }
-
-      function copyOverlayUrl() {
-        var value = els.overlayUrl.value;
-        if (!value) { showNotice('No overlay URL available yet.', 'info'); return; }
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(value).then(function () {
-            showNotice('Overlay URL copied.', 'ok');
-          }).catch(function () { fallbackCopy(value); });
-          return;
-        }
-        fallbackCopy(value);
-      }
-
-      function fallbackCopy(value) {
-        try {
-          els.overlayUrl.focus();
-          els.overlayUrl.select();
-          var ok = typeof document.execCommand === 'function' && document.execCommand('copy');
-          showNotice(ok ? 'Overlay URL copied.' : 'Copy failed. Select the URL and copy it manually.', ok ? 'ok' : 'error');
-        } catch (_error) {
-          showNotice('Copy failed. Select the URL and copy it manually.', 'error');
-        }
-      }
-
-      function mount() {
-        ['panel-version', 'status-pill', 'status-dot', 'status-message', 'error-box', 'error-code',
-          'error-message', 'error-hint', 'obs-status', 'overlay-status', 'latency-status', 'overlay-url',
-          'btn-copy-url', 'btn-refresh', 'btn-test', 'btn-clean-plate', 'test-action-label', 'password-state',
-          'obs-password', 'btn-save-password', 'btn-clear-password', 'notice'].forEach(function (id) {
-          els[id] = document.getElementById(id);
-        });
-        els.version = els['panel-version'];
-        els.pill = els['status-pill'];
-        els.dot = els['status-dot'];
-        els.statusMessage = els['status-message'];
-        els.errorBox = els['error-box'];
-        els.errorCode = els['error-code'];
-        els.errorMessage = els['error-message'];
-        els.errorHint = els['error-hint'];
-        els.obsStatus = els['obs-status'];
-        els.overlayStatus = els['overlay-status'];
-        els.latencyStatus = els['latency-status'];
-        els.overlayUrl = els['overlay-url'];
-        els.copyUrl = els['btn-copy-url'];
-        els.refresh = els['btn-refresh'];
-        els.test = els['btn-test'];
-        els.cleanPlate = els['btn-clean-plate'];
-        els.testActionLabel = els['test-action-label'];
-        els.passwordState = els['password-state'];
-        els.password = els['obs-password'];
-        els.savePassword = els['btn-save-password'];
-        els.clearPassword = els['btn-clear-password'];
-        els.notice = els['notice'];
-
-        setButtonsDisabled(true);
-        window.addEventListener('message', onMessage);
-        els.copyUrl.addEventListener('click', copyOverlayUrl);
-        els.refresh.addEventListener('click', function () { send('refresh'); });
-        els.test.addEventListener('click', function () {
-          showNotice('Testing the configured action…', 'info');
-          send('test', {});
-        });
-        els.cleanPlate.addEventListener('click', function () {
-          showNotice('Capturing a clean plate…', 'info');
-          send('captureCleanPlate');
-        });
-        els.savePassword.addEventListener('click', function () {
-          var password = els.password.value;
-          if (!password) { showNotice('Enter the OBS password first.', 'error'); return; }
-          els.password.value = '';
-          showNotice('Saving the OBS password…', 'info');
-          send('setObsPassword', { password: password });
-        });
-        els.clearPassword.addEventListener('click', function () {
-          showNotice('Removing the stored OBS password…', 'info');
-          send('clearObsPassword');
-        });
-
-        send('ready');
-        timer = setTimeout(function () {
-          if (state.hasState) return;
-          showNotice('The extension is off or not ready. Turn it on in SideTone to use this panel.', 'info');
-          els.statusMessage.textContent = 'Camera FX is not active.';
-          setButtonsDisabled(true);
-        }, 900);
       }
 
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);

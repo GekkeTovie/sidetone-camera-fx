@@ -1,0 +1,124 @@
+{
+  "panel": "panel.html",
+  "version": "0.6.0",
+  "steps": [
+    {
+      "file": "panel-01-start.png",
+      "note": "Start: live status, one next step, route checklist, overlay URL",
+      "width": 1264,
+      "height": 655,
+      "bytes": 78077
+    },
+    {
+      "file": "panel-02-effects.png",
+      "note": "Effects gallery: search, filters, thumbnails and animated detail preview",
+      "width": 1264,
+      "height": 655,
+      "bytes": 103990
+    },
+    {
+      "file": "panel-03-presets-edit.png",
+      "note": "My effects: editor with live preview and example preset",
+      "width": 1264,
+      "height": 655,
+      "bytes": 88301
+    },
+    {
+      "file": "panel-03-presets-saved.png",
+      "note": "My effects: user-made Party pop saved with exact code and green layout",
+      "width": 1264,
+      "height": 655,
+      "bytes": 85726
+    },
+    {
+      "file": "panel-04-sync.png",
+      "note": "Sound sync: timing diagram, chroma #00b140 explanation and recent sounds with Test",
+      "width": 1264,
+      "height": 655,
+      "bytes": 83336
+    },
+    {
+      "file": "panel-05-vcam.png",
+      "note": "Virtual camera: status and install/remove in one place",
+      "width": 1264,
+      "height": 655,
+      "bytes": 66590
+    },
+    {
+      "file": "panel-06-advanced.png",
+      "note": "Advanced: collapsed connection details, OBS password, flash safety warning",
+      "width": 1264,
+      "height": 655,
+      "bytes": 77480
+    },
+    {
+      "file": "panel-07-activity.png",
+      "note": "Activity: latest events in plain language",
+      "width": 1264,
+      "height": 655,
+      "bytes": 66051
+    },
+    {
+      "file": "panel-08-narrow.png",
+      "note": "Narrow window: Start route stays readable at 560 px",
+      "width": 576,
+      "height": 939,
+      "bytes": 90328
+    },
+    {
+      "file": "panel-09-narrow-presets.png",
+      "note": "Narrow window: preset editor stacks cleanly",
+      "width": 576,
+      "height": 939,
+      "bytes": 80344
+    }
+  ],
+  "panelMessages": {
+    "savePreset": {
+      "type": "savePreset",
+      "payload": {
+        "preset": {
+          "id": "party-pop",
+          "name": "Party pop",
+          "text": "PARTY TIME",
+          "subtext": "Made in the panel",
+          "style": "green",
+          "background": "green",
+          "color": "#ffffff",
+          "accent": "#07130d",
+          "durationMs": 1800,
+          "offsetMs": -150
+        }
+      }
+    },
+    "testPreset": {
+      "type": "testPreset",
+      "payload": {
+        "preset": {
+          "id": "party-pop",
+          "name": "Party pop",
+          "text": "PARTY TIME",
+          "subtext": "Made in the panel",
+          "style": "green",
+          "background": "green",
+          "color": "#ffffff",
+          "accent": "#07130d",
+          "durationMs": 1800,
+          "offsetMs": -150
+        }
+      }
+    }
+  },
+  "savedPreset": {
+    "id": "party-pop",
+    "name": "Party pop",
+    "text": "PARTY TIME",
+    "subtext": "Made in the panel",
+    "style": "green",
+    "background": "green",
+    "color": "#fff3d6",
+    "accent": "#f2a43a",
+    "durationMs": 1800,
+    "offsetMs": -150
+  }
+}

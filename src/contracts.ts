@@ -22,7 +22,8 @@ export type ActionId =
   | 'censored'
   | 'shock-punch-in'
   | 'boss-intro'
-  | 'togi-sunflower';
+  | 'togi-sunflower'
+  | 'custom';
 
 /** How an action is drawn and which inputs it needs. */
 export type ActionClass = 'overlay' | 'flash' | 'freeze' | 'cleanplate';
@@ -63,6 +64,22 @@ export type ActionSpec = {
 export type Binding = {
   soundId: string;
   actionId: ActionId;
+  /** Preset code for Custom Effect bindings (companion config). */
+  preset?: string;
+};
+
+/** A safe, user-made effect preset. Text is plain text; colours are #rrggbb only. */
+export type CustomPreset = {
+  id: string;
+  name: string;
+  text: string;
+  subtext: string;
+  style: 'banner' | 'badge' | 'green';
+  background: 'dark' | 'green' | 'transparent';
+  color: string;
+  accent: string;
+  durationMs: number;
+  offsetMs: number;
 };
 
 export type ActionOverride = {
@@ -87,6 +104,7 @@ export type CameraFxConfig = {
     overlayHeight: number;
   };
   bindings: Binding[];
+  presets: CustomPreset[];
   actionSettings: Partial<Record<ActionId, ActionOverride>>;
   flash: {
     /** 0..0.65; never above 65% white. */
@@ -246,6 +264,8 @@ export type OverlayStartMessage = {
   id: string;
   /** Epoch ms from the host clock; the overlay starts on the next frame after it. */
   startAt: number;
+  /** Negative timing offsets skip this many ms into the effect so it hits sooner. */
+  advanceMs?: number;
 };
 
 export type OverlayStopMessage = { type: 'stop'; id?: string; reason?: string };
@@ -395,6 +415,12 @@ export type PerSoundActionOptions = {
   censoredBox?: { x: number; y: number; w: number; h: number };
   /** Optional duration override in ms (100..15000, also capped by maxDurationMs). */
   durationMs?: number;
+  /** Custom Effect: id of a saved preset in the extension data folder or companion config. */
+  preset?: string;
+  /** Optional per-sound visual timing offset in ms (-500..500). */
+  overlayOffsetMs?: number;
+  /** Internal draft preset used by the panel Test button before saving. */
+  customPreset?: CustomPreset;
 };
 
 /** One per-sound choice, stored in extensions.json under the extension id + soundId. */
@@ -566,6 +592,9 @@ export type HostPanelState = {
   hasPassword: boolean;
   testAction: ActionId;
   vcam?: VcamStatus | null;
+  settings?: ExtensionSettings;
+  presets?: CustomPreset[];
+  activity?: ExtensionLogEntry[];
 };
 
 /** Result notice the extension sends to its sandboxed host panel. */

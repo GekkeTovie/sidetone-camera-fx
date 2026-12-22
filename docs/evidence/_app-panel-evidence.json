@@ -1,0 +1,33 @@
+{
+  "host": "Sidetone desktop 1.2.0 test profile (.test-profile), mock OBS on 4455",
+  "panelVersion": "0.6.0",
+  "initialPill": "Ready",
+  "saveNotice": "Preset \"Sidetone app green\" saved. Use its code in SideTone's Per sound section.",
+  "saveKind": "ok",
+  "savedInList": true,
+  "testNotice": "Custom Effect started.",
+  "testKind": "ok",
+  "savedPreset": {
+    "id": "sidetone-app-green",
+    "name": "Sidetone app green",
+    "text": "LIVE FROM SIDETONE",
+    "subtext": "0.6.0 real host panel",
+    "style": "green",
+    "background": "green",
+    "color": "#fff3d6",
+    "accent": "#f2a43a",
+    "durationMs": 1200,
+    "offsetMs": -150
+  },
+  "presetsFile": "C:\\Users\\TovieIT\\Desktop\\Sidetone-extensies\\.test-profile\\extension-data\\sidetone-camera-fx\\camera-fx-presets.json",
+  "overlayCues": [
+    {
+      "actionId": "custom",
+      "durationMs": 1200,
+      "preset": "sidetone-app-green-2"
+    }
+  ],
+  "overlayStarts": 1,
+  "screenshot": "docs/evidence/app-panel-real.png",
+  "screenshotBytes": 106374
+}
