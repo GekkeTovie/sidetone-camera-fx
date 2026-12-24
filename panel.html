@@ -252,7 +252,12 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .btn, .action-card { transition: none; }
 }
-  </style>
+  .host-links fieldset { margin: 0; min-width: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.host-links legend { padding: 0 .4em; font-weight: 600; }
+.host-links .row { flex-wrap: wrap; }
+.host-links select { width: 100%; max-width: 100%; }
+.host-links [role="status"] { margin: 0; font-size: 13px; }
+</style>
 </head>
 <body>
   <main class="shell" id="panel">
@@ -311,7 +316,7 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
           <button type="button" class="btn" id="btn-test">Test configured effect</button>
         </div>
         <ol class="route" id="route-list">
-          <li id="route-1" data-current="true"><span class="route-num">1</span><div><strong>Turn on Camera FX in SideTone</strong><span>The on/off switch is on SideTone's Extensions page under Camera FX. The panel cannot turn the extension on.</span></div></li>
+          <li id="route-1" data-current="true"><span class="route-num">1</span><div><strong>Turn on Camera FX in SideTone</strong><span>The switch is on the Extensions page. The panel cannot turn the extension on.</span></div></li>
           <li id="route-2"><span class="route-num">2</span><div><strong>Connect OBS</strong><span>Start OBS, enable its WebSocket server on port 4455, and add the OBS password if you use one.</span></div></li>
           <li id="route-3"><span class="route-num">3</span><div><strong>Open the scene and Browser Source</strong><span>Camera FX makes the scene SideTone Camera FX and a Browser Source for the overlay.</span></div></li>
           <li id="route-4"><span class="route-num">4</span><div><strong>Try an effect</strong><span>Pick an effect or make your own, then test it. The camera always stays visible underneath.</span></div></li>
@@ -362,9 +367,9 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
             </div>
             <div class="row">
               <button type="button" class="btn btn-primary" id="btn-test-selected">Test this effect</button>
-              <button type="button" class="btn" id="btn-goto-sync">How sound and timing work</button>
+              <button type="button" class="btn" id="btn-goto-sync">Link to a sound</button>
             </div>
-            <p class="small">To link a sound, open SideTone's Extensions page, choose Camera FX and use Per sound to pick this effect. The host keeps per-sound choices.</p>
+            <p class="small">Open Sound sync → Sound links to bind an effect. On earlier hosts, use Extensions → Camera FX → Details → Per sound.</p>
           </div>
         </div>
       </div>
@@ -395,7 +400,7 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
             <p class="lede">Choose text, colours, a background or a solid chroma green screen, then set how long it shows and when it starts. Your text is drawn as plain text; no HTML, CSS or scripts are added. Saved presets live in the extension data folder, not in a soundpack.</p>
           </div>
         </div>
-        <p class="small">To use a saved preset on a sound: copy its code, open SideTone's Extensions page, choose Camera FX, open Per sound for that sound, choose Custom Effect, paste the code in Custom preset code and save. For a quick try, use Test on overlay.</p>
+        <p class="small">To link a preset, copy its code, open Sound sync → Sound links, choose Custom Effect and save. For a quick try, use Test on overlay.</p>
       </div>
 
       <div class="panel-card">
@@ -487,6 +492,21 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
     </section>
 
     <section class="tab-panel" id="p-sync" role="tabpanel" aria-labelledby="tab-sync" hidden>
+      <section class="panel-card accent host-links" aria-labelledby="links-title">
+        <div class="card-head"><div><p class="eyebrow">Sound sync · Sidetone library</p><h2 id="links-title">Sound links</h2></div>
+          <button type="button" class="btn btn-quiet btn-small" id="links-refresh">Refresh page</button></div>
+        <p class="small">Choose a sound, try a draft, then save only if it looks right. Preview does not play audio or save your choice.</p>
+        <p id="links-status" role="status" aria-live="polite">Checking the Sidetone library when this tab opens.</p>
+        <div class="form-field"><label class="field-label" for="links-sound">Sound on this page</label><select id="links-sound"></select></div>
+        <div class="row"><button type="button" class="btn btn-small" id="links-prev">Previous page</button><span class="small" id="links-range"></span><button type="button" class="btn btn-small" id="links-next">Next page</button></div>
+        <fieldset id="links-editor" class="stack" disabled><legend>Effect for this sound</legend>
+          <label class="field-label" for="links-effect">Camera effect</label><select id="links-effect"></select>
+          <div class="form-field" id="links-preset-row" hidden><label class="field-label" for="links-preset">Custom preset code</label><input id="links-preset" maxlength="40" type="text"></div>
+          <div class="row"><button type="button" id="links-test" class="btn">Preview draft</button><button type="button" id="links-save" class="btn btn-primary">Save choice</button><button type="button" id="links-form" class="btn btn-quiet">More options in Per sound</button><button type="button" class="btn btn-quiet" id="links-discard">Discard local draft</button></div>
+          <p class="small" id="links-draft"></p>
+        </fieldset>
+        <p class="small" id="links-fallback" hidden>Open Extensions → Camera FX → Details → Per sound to inspect or edit saved links. Leave this panel open to keep its unsaved drafts. On Sidetone 1.2 the built-in form is the editor.</p>
+      </section>
       <div class="panel-card accent">
         <h2>Sound and picture together</h2>
         <p class="lede">SideTone starts the sound and sends a sound.play signal to Camera FX at the same moment. Camera FX starts the visual on that signal. The audio never goes through the overlay.</p>
@@ -526,14 +546,16 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
         </div>
       </div>
 
+
+
       <div class="panel-card">
         <div class="card-head">
           <h2>Recent sounds and their effects</h2>
           <button type="button" class="btn btn-quiet btn-small" id="btn-sync-refresh">Refresh</button>
         </div>
-        <p class="small">SideTone decides which effects are linked to sounds in its Extensions page under Camera FX > Per sound and sends that choice with every signal. This panel only lists sounds after SideTone has sent them at least once. Use the Test button on SideTone's Extensions page to test any saved sound choice.</p>
+        <p class="small">This is the activity history, not the library. Sound links above shows available sounds and their saved choices on Sidetone 1.3.</p>
         <ul class="recent-list" id="recent-sounds"></ul>
-        <p class="small" id="recent-empty" hidden>No sound has reached Camera FX yet. Play a mapped sound or use the Test button on SideTone's Extensions page; it will appear here with its effect and a Test button.</p>
+        <p class="small" id="recent-empty" hidden>No sound has reached Camera FX yet. Play a mapped sound or use the Test button above; it will appear here with its effect and a Test button.</p>
       </div>
     </section>
 
@@ -561,7 +583,16 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
     <section class="tab-panel" id="p-advanced" role="tabpanel" aria-labelledby="tab-advanced" hidden>
       <div class="panel-card">
         <h2>Advanced</h2>
-        <p class="lede">Connection, overlay and safety values. Change these in SideTone's settings form above; the panel shows what is active and handles the OBS password, the clean plate and the overlay URL.</p>
+        <p class="lede">Connection, overlay and safety values. Edit default timing here; the full settings form is under Extensions → Camera FX → Details. Passwords stay separate from settings.</p>
+
+        <div class="panel-card host-links">
+          <div class="card-head"><h3>Default sound timing</h3><button type="button" class="btn btn-small btn-quiet" id="hostsettings-read">Refresh settings</button></div>
+          <p class="small">Applies only when the sound and its preset have no timing override. Saving reloads Camera FX; no other setting is changed.</p>
+          <label class="field-label" for="hostsettings-offset">Overlay timing offset (ms)</label>
+          <input type="number" id="hostsettings-offset" min="-500" max="500" step="1" disabled>
+          <button type="button" class="btn" id="hostsettings-save" disabled>Save default timing</button>
+          <p id="hostsettings-status" role="status" aria-live="polite">Read settings from Sidetone when this tab opens.</p>
+        </div>
 
         <details class="advanced">
           <summary>Connection, scene and overlay</summary>
@@ -707,7 +738,7 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
         if (state.replyTimer) clearTimeout(state.replyTimer);
         state.replyTimer = setTimeout(function () {
           if (els.notice && els.notice.textContent === pendingMessage) {
-            showNotice(timeoutMessage || 'SideTone did not answer. Turn Camera FX on in SideTone on the Extensions page, then try again.', 'error');
+            showNotice(timeoutMessage || 'SideTone did not answer. Turn Camera FX on in Extensions, then try again.', 'error');
           }
         }, 2500);
       }
@@ -740,8 +771,8 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
       function errorHelp(code) {
         if (code === 'OBS_NOT_CONNECTED') return { title: 'OBS is not connected', hint: 'Start OBS and enable its WebSocket server on port 4455. If you use a password, add it under Advanced, then check again.', action: 'Open OBS password', tab: 'advanced', focus: 'details-password' };
         if (code === 'OBS_AUTH_FAILED') return { title: 'OBS refused the password', hint: 'Open Advanced, enter the OBS WebSocket password under OBS password, save it, then check again.', action: 'Open OBS password', tab: 'advanced', focus: 'details-password' };
-        if (code === 'OVERLAY_PORT_IN_USE') return { title: 'The overlay port is busy', hint: 'Close the other Camera FX instance or pick another overlay port in SideTone settings above, then check again.', action: 'Open Advanced', tab: 'advanced', focus: null };
-        if (code === 'INVALID_CONFIG') return { title: 'A setting needs attention', hint: 'Check the SideTone settings and Per sound forms above, save them, then check again.', action: 'Open Advanced', tab: 'advanced', focus: null };
+        if (code === 'OVERLAY_PORT_IN_USE') return { title: 'The overlay port is busy', hint: 'Close the other Camera FX instance or pick another overlay port in Extensions → Camera FX → Details → Settings, then check again.', action: 'Open Advanced', tab: 'advanced', focus: null };
+        if (code === 'INVALID_CONFIG') return { title: 'A setting needs attention', hint: 'Check the SideTone settings and Per sound forms in Extensions, save them, then check again.', action: 'Open Advanced', tab: 'advanced', focus: null };
         if (code === 'ASSET_MISSING') return { title: 'An overlay file is missing', hint: 'Capture a clean plate again, or reinstall Camera FX from SideTone.', action: 'Capture clean plate', tab: 'start', actionId: 'clean-plate' };
         return { title: 'Camera FX reported a problem', hint: 'Fix the problem described above and try again.', action: 'Check again', tab: 'start' };
       }
@@ -1658,13 +1689,13 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
         $('btn-preset-save').addEventListener('click', function () {
           readDraftFromForm();
           if (!state.draft) return;
-          if (!panelCanEdit()) { showNotice('Camera FX is off. Turn it on in SideTone on the Extensions page, then save the preset.', 'error'); return; }
+          if (!panelCanEdit()) { showNotice('Camera FX is off in SideTone. Turn it on in Extensions, then save the preset.', 'error'); return; }
           if (!state.draftSaved) state.draft.id = uniqueId(state.draft.id, savedPresets(), '');
           sendAction('savePreset', { preset: state.draft }, 'Saving preset…', 'Saving did not answer. Turn Camera FX on in SideTone and try again.');
         });
         $('btn-preset-delete').addEventListener('click', function () {
           if (!state.draft) return;
-          if (!panelCanEdit()) { showNotice('Camera FX is off. Turn it on in SideTone on the Extensions page, then delete the preset.', 'error'); return; }
+          if (!panelCanEdit()) { showNotice('Camera FX is off in SideTone. Turn it on in Extensions, then delete the preset.', 'error'); return; }
           sendAction('deletePreset', { id: state.draft.id }, 'Deleting preset…', 'Deleting did not answer. Turn Camera FX on in SideTone and try again.');
           state.draftSaved = false;
         });
@@ -1738,6 +1769,164 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
       else mount();
     })();
+  </script>
+  <script id="camera-fx-host13">
+  (function () {
+    'use strict';
+    // Sidetone 1.3. Only talk to the embedding renderer; no IPC, network or filesystem.
+    const elem = id => document.getElementById(id);
+    const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+    const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+    const allowed = new Set(['getSoundLibrary','saveChoice','testChoice','openChoiceForm','saveSettings']);
+    const pending = new Map();
+    const prefix = 'cfx-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    let seq = 0;
+    function ask(name, fields, timeout = 6500) {
+      if (!allowed.has(name) || pending.size >= 4) return Promise.reject(new Error('Host busy. Try again after the pending action.'));
+      return new Promise((resolve,reject) => {
+        if (window.parent === window) { reject(new Error('No Sidetone host connected.')); return; }
+        const id = prefix + '-' + (++seq);
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error('No reply from Sidetone. Open the Camera FX panel on 1.3 or later.'));
+        }, timeout);
+        pending.set(id, {resolve,reject,timer});
+        try { window.parent.postMessage({type:'sidetone.' + name,payload:{...fields,requestId:id}},'*'); }
+        catch (_) { clearTimeout(timer); pending.delete(id); reject(new Error('Could not send request to Sidetone.')); }
+      });
+    }
+    window.addEventListener('message', e => {
+      if (e.source !== window.parent || !isRecord(e.data) || e.data.type !== 'sidetone.response') return;
+      const p = e.data.payload;
+      if (!isRecord(p) || typeof p.requestId !== 'string' || !pending.has(p.requestId)) return;
+      const task = pending.get(p.requestId); pending.delete(p.requestId); clearTimeout(task.timer);
+      if (p.ok === true && isRecord(p.result)) task.resolve(p.result);
+      else task.reject(new Error(typeof p.error?.message === 'string' ? p.error.message.slice(0,350) : 'Sidetone rejected the request.'));
+    });
+    const schema = ["flashbang","element-of-surprise","naruto-disappear","wood-log","instant-transmission","emergency-meeting","za-warudo","you-died","fake-bsod","rage-quit","anime-power-up","buffering","censored","shock-punch-in","boss-intro","togi-sunflower","custom"];
+    const names = {"flashbang":"Flashbang","element-of-surprise":"ELEMENT OF SURPRISE","naruto-disappear":"Naruto Disappear","wood-log":"Wood Log Substitution Jutsu","instant-transmission":"Dragon Ball Instant Transmission","emergency-meeting":"Emergency Meeting","za-warudo":"ZA WARUDO (Time Stop)","you-died":"YOU DIED","fake-bsod":"Fake Blue Screen (BSOD)","rage-quit":"Rage Quit / Table Flip","anime-power-up":"Anime Power-Up (Speed Lines)","buffering":"Buffering / Lag Spike","censored":"Censored!","shock-punch-in":"Shock Punch-In","boss-intro":"Boss Intro","togi-sunflower":"Togi Sunflower","custom":"Custom Effect"};
+    const previewSafe = new Set(['boss-intro','censored','togi-sunflower']); // no flashing, frame capture or custom/unknown media
+    const PAGE = 25, MAX_OFFSET = 1000000;
+    function pageOf(result, offset) {
+      if (!Array.isArray(result.sounds) || result.sounds.length > PAGE || !isRecord(result.choices) ||
+          result.offset !== offset || !Number.isSafeInteger(result.total) || result.total < 0 ||
+          !(result.nextOffset === null || (Number.isSafeInteger(result.nextOffset) && result.nextOffset === offset+result.sounds.length &&
+          result.nextOffset > offset && result.nextOffset <= MAX_OFFSET))) throw new Error('Invalid library page from Sidetone.');
+      const seen = new Set();
+      for (const sound of result.sounds) {
+        if (!isRecord(sound) || typeof sound.id !== 'string' || !sound.id || seen.has(sound.id) || typeof sound.name !== 'string') throw new Error('Invalid library entry.');
+        seen.add(sound.id);
+      }
+      return result;
+    }
+    const drafts = new Map(); let page = null, path = [0];
+    let chosen = '', busy = false, verified = false, settingsBusy = false, currentTiming = null, dirtyTiming = false;
+    const saved = () => chosen && page && own(page.choices,chosen) && isRecord(page.choices[chosen]) ? page.choices[chosen] : null;
+    const edit = () => drafts.get(chosen)?.choice ?? null;
+    const stable = obj => obj == null ? 'null' : JSON.stringify(Object.keys(obj).sort().map(k => [k,obj[k]]));
+    const conflict = () => drafts.has(chosen) && stable(drafts.get(chosen).base) !== stable(saved());
+    const status = (s,fallback=false) => { elem('links-status').textContent=s; elem('links-fallback').hidden=!fallback; };
+    const selOption = (label,value) => {const o=document.createElement('option');o.textContent=label;o.value=value;return o;};
+    function draw() {
+      const row = drafts.has(chosen) ? edit() : saved();
+      const effect = row?.action ?? (row ? 'element-of-surprise' : '');
+      const showPreset = effect === 'custom';
+      elem('links-effect').value=effect;
+      elem('links-preset-row').hidden=!showPreset;
+      elem('links-preset').value=row?.preset || '';
+      elem('links-editor').disabled=busy || !verified || !chosen;
+      elem('links-sound').disabled=busy || !page?.sounds.length;
+      elem('links-refresh').disabled=busy;
+      elem('links-next').disabled=busy || !verified || page?.nextOffset == null;
+      elem('links-prev').disabled=busy || !verified || path.length < 2;
+      elem('links-test').disabled=!previewSafe.has(effect) || conflict();
+      elem('links-save').disabled=!drafts.has(chosen) || conflict();
+      elem('links-discard').disabled=!drafts.has(chosen);
+      elem('links-draft').textContent=conflict() ? 'The saved choice changed. Discard this draft to edit the current version.' :
+        drafts.has(chosen) ? (row ? 'Unsaved choice. Preview does not save it.' : 'Unsaved: Save choice removes the link.') :
+        row ? 'Saved in Sidetone.' : 'No saved choice.';
+      if (chosen && effect && !previewSafe.has(effect)) elem('links-draft').textContent += ' Quick preview is limited to Boss Intro, Censored and Togi Sunflower.';
+      const r=elem('links-range'); r.textContent=page ? (page.sounds.length ? (page.offset+1)+'–'+(page.offset+page.sounds.length)+' of '+page.total : 'No sounds') : '';
+    }
+    async function readPage(offset=path[path.length-1], direction=0) {
+      if (busy) return; busy=true;draw();status('Reading sound links…');
+      try {
+        const result=pageOf(await ask('getSoundLibrary',{offset,limit:PAGE}),offset);
+        const previous=chosen; page=result;
+        if(direction<0) path.pop(); else if(direction>0) path.push(offset);
+        const picker=elem('links-sound'); picker.replaceChildren(...page.sounds.map(s=>selOption(s.name || s.id,s.id)));
+        chosen=page.sounds.some(s=>s.id===previous) ? previous : page.sounds[0]?.id || ''; picker.value=chosen;
+        verified=true;status(page.sounds.length ? 'Library loaded. Changes stay drafts until you save.' : 'No matching library sounds.');
+      } catch(e) { verified=false; status(e.message+' Use the built-in Per sound form, or refresh here.',true); }
+      finally {busy=false;draw();}
+    }
+    function draftChange(presetOnly) {
+      if (!chosen || busy || !verified) return;
+      const base = drafts.has(chosen) ? drafts.get(chosen).base : saved();
+      const current = drafts.has(chosen) ? edit() : saved();
+      const action = elem('links-effect').value;
+      // Preserve ALL optional host fields that the compact editor does not own.
+      const choice = !action ? null : {...(current || base || {}), action};
+      if (choice && presetOnly) choice.preset=elem('links-preset').value;
+      if (stable(choice)===stable(base)) drafts.delete(chosen); else drafts.set(chosen,{base,choice});
+      draw();
+    }
+    async function act(which) {
+      if (busy || !verified || !chosen) return;
+      const id=chosen,d=drafts.get(id), choice=d ? d.choice : saved();
+      if(which==='saveChoice' && (!d || conflict())) return;
+      if(which==='testChoice' && (!previewSafe.has(choice?.action) || conflict())) return;
+      busy=true;draw();status(which==='testChoice'?'Previewing without saving…':'Waiting for Sidetone…');
+      try {
+        const r=await ask(which, which==='openChoiceForm' ? {soundId:id} : {soundId:id,choice});
+        if(r.soundId!==id || (which==='openChoiceForm' && r.opened!==true) ||
+           (which==='testChoice' && r.tested!==true) || (which==='saveChoice' && (!own(r,'choice') || !(r.choice===null || isRecord(r.choice))))) throw new Error('Unexpected host confirmation.');
+        if(which==='saveChoice') {
+          if(r.choice===null) delete page.choices[id]; else Object.defineProperty(page.choices,id,{configurable:true,enumerable:true,writable:true,value:r.choice});
+          drafts.delete(id);status(r.choice===null?'Sound link cleared.':'Sound link saved.');
+        } else if(which==='testChoice') status('Draft preview acknowledged. Saved choice unchanged.');
+        else { verified=false;status('Per sound opened. Refresh this page after any edits there.'); }
+      } catch(e) { verified=false; status(e.message+' Refresh to check the saved choice before retrying. Your draft was kept.',true); }
+      finally {busy=false;draw();}
+    }
+    function settingsButtons() {
+      elem('hostsettings-read').disabled=settingsBusy;
+      elem('hostsettings-offset').disabled=settingsBusy || currentTiming===null;
+      elem('hostsettings-save').disabled=settingsBusy || currentTiming===null || !dirtyTiming;
+    }
+    async function timing(write) {
+      if(settingsBusy || (write && (!dirtyTiming || currentTiming===null))) return;
+      const input=elem('hostsettings-offset'), note=elem('hostsettings-status');
+      const value=input.valueAsNumber;
+      if(write && (!Number.isInteger(value) || value < -500 || value > 500)) {note.textContent='Enter a whole number from −500 to 500 ms.'; return;}
+      settingsBusy=true;settingsButtons();note.textContent=write?'Saving default timing…':'Reading current timing…';
+      try{
+        const r=await ask('saveSettings',{patch:write ? {overlayOffsetMs:value}:{}},write?12500:6500);
+        const n=r.settings?.overlayOffsetMs;if(!Number.isInteger(n) || (write && n!==value)) throw new Error('Unexpected settings reply.');
+        currentTiming=n;if(write || !dirtyTiming){input.value=String(n);dirtyTiming=false;}
+        note.textContent=(write?'Saved: ':'Current default: ')+n+' ms.'+(dirtyTiming?' Your edit has not been saved.':'')+(r.status==='needs_setup'?' Camera FX needs setup in Extensions.':'');
+      }catch(e){currentTiming=null;note.textContent=e.message+' Open Extensions → Camera FX → Details → Settings, or refresh here to verify. Your edit was kept.';}
+      finally{settingsBusy=false;settingsButtons();}
+    }
+    function mount() {
+      const effect=elem('links-effect');
+      effect.append(selOption('No effect (clear saved link)',''),...schema.map(id=>selOption(names[id]||id,id)));
+      elem('links-sound').addEventListener('change',e=>{chosen=e.target.value;draw();});
+      effect.addEventListener('change',()=>draftChange(false));elem('links-preset').addEventListener('input',()=>draftChange(true));
+      elem('links-refresh').addEventListener('click',()=>readPage());elem('links-next').addEventListener('click',()=>{if(page?.nextOffset!=null)readPage(page.nextOffset,1);});
+      elem('links-prev').addEventListener('click',()=>{if(path.length>1)readPage(path[path.length-2],-1);});
+      elem('links-save').addEventListener('click',()=>act('saveChoice'));elem('links-test').addEventListener('click',()=>act('testChoice'));
+      elem('links-form').addEventListener('click',()=>act('openChoiceForm'));elem('links-discard').addEventListener('click',()=>{drafts.delete(chosen);draw();});
+      elem('hostsettings-read').addEventListener('click',()=>timing(false));elem('hostsettings-save').addEventListener('click',()=>timing(true));
+      elem('hostsettings-offset').addEventListener('input',()=>{dirtyTiming=true;settingsButtons();});
+      // Clicks, keyboard navigation and existing in-panel links all change the same hidden attribute.
+      for(const [name,onOpen] of [['sync',()=>{if(!verified)readPage();}],['advanced',()=>{if(currentTiming===null)timing(false);}]]) {
+        const pane=elem('p-'+name); new MutationObserver(()=>{if(!pane.hidden)onOpen();}).observe(pane,{attributes:true,attributeFilter:['hidden']});
+      }
+      draw();settingsButtons();
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+  })();
   </script>
 </body>
 </html>

@@ -1,0 +1,29 @@
+{
+  "steps": [
+    {
+      "k": "new-process-saved-choice",
+      "v": true
+    },
+    {
+      "k": "new-process-saved-timing",
+      "v": true
+    },
+    {
+      "k": "cold-profile-not-visible",
+      "v": true
+    }
+  ],
+  "errors": [],
+  "stage": "cold-readback",
+  "boundaries": {
+    "hiddenWindow": true,
+    "mockOBS": true,
+    "noHardware": true,
+    "noShortcuts": true,
+    "mute": true,
+    "profile": "disposable",
+    "taggedManagerAndRenderer": true
+  },
+  "result": "PASS",
+  "processId": 47264
+}
