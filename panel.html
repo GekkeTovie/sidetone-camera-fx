@@ -311,7 +311,7 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
           <button type="button" class="btn" id="btn-test">Test configured effect</button>
         </div>
         <ol class="route" id="route-list">
-          <li id="route-1" data-current="true"><span class="route-num">1</span><div><strong>Turn on Camera FX in SideTone</strong><span>The switch is above this panel. The panel cannot turn the extension on.</span></div></li>
+          <li id="route-1" data-current="true"><span class="route-num">1</span><div><strong>Turn on Camera FX in SideTone</strong><span>The on/off switch is on SideTone's Extensions page under Camera FX. The panel cannot turn the extension on.</span></div></li>
           <li id="route-2"><span class="route-num">2</span><div><strong>Connect OBS</strong><span>Start OBS, enable its WebSocket server on port 4455, and add the OBS password if you use one.</span></div></li>
           <li id="route-3"><span class="route-num">3</span><div><strong>Open the scene and Browser Source</strong><span>Camera FX makes the scene SideTone Camera FX and a Browser Source for the overlay.</span></div></li>
           <li id="route-4"><span class="route-num">4</span><div><strong>Try an effect</strong><span>Pick an effect or make your own, then test it. The camera always stays visible underneath.</span></div></li>
@@ -364,7 +364,7 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
               <button type="button" class="btn btn-primary" id="btn-test-selected">Test this effect</button>
               <button type="button" class="btn" id="btn-goto-sync">How sound and timing work</button>
             </div>
-            <p class="small">To link a sound, open the Per sound section above this panel in SideTone and choose this effect. The host keeps per-sound choices.</p>
+            <p class="small">To link a sound, open SideTone's Extensions page, choose Camera FX and use Per sound to pick this effect. The host keeps per-sound choices.</p>
           </div>
         </div>
       </div>
@@ -395,7 +395,7 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
             <p class="lede">Choose text, colours, a background or a solid chroma green screen, then set how long it shows and when it starts. Your text is drawn as plain text; no HTML, CSS or scripts are added. Saved presets live in the extension data folder, not in a soundpack.</p>
           </div>
         </div>
-        <p class="small">To use a saved preset on a sound: copy its code, open SideTone's Per sound section above, choose Custom Effect, paste the code in Custom preset code and save. For a quick try, use Test on overlay.</p>
+        <p class="small">To use a saved preset on a sound: copy its code, open SideTone's Extensions page, choose Camera FX, open Per sound for that sound, choose Custom Effect, paste the code in Custom preset code and save. For a quick try, use Test on overlay.</p>
       </div>
 
       <div class="panel-card">
@@ -531,9 +531,9 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
           <h2>Recent sounds and their effects</h2>
           <button type="button" class="btn btn-quiet btn-small" id="btn-sync-refresh">Refresh</button>
         </div>
-        <p class="small">SideTone decides which effects are linked to sounds in the Per sound section above and sends that choice with every signal. The host does not give this panel the full sound library or the saved choices, so this list shows sounds after SideTone has sent them at least once. Use the host Test button above to test any saved sound choice.</p>
+        <p class="small">SideTone decides which effects are linked to sounds in its Extensions page under Camera FX > Per sound and sends that choice with every signal. This panel only lists sounds after SideTone has sent them at least once. Use the Test button on SideTone's Extensions page to test any saved sound choice.</p>
         <ul class="recent-list" id="recent-sounds"></ul>
-        <p class="small" id="recent-empty" hidden>No sound has reached Camera FX yet. Play a mapped sound or use the Test button above; it will appear here with its effect and a Test button.</p>
+        <p class="small" id="recent-empty" hidden>No sound has reached Camera FX yet. Play a mapped sound or use the Test button on SideTone's Extensions page; it will appear here with its effect and a Test button.</p>
       </div>
     </section>
 
@@ -707,7 +707,7 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
         if (state.replyTimer) clearTimeout(state.replyTimer);
         state.replyTimer = setTimeout(function () {
           if (els.notice && els.notice.textContent === pendingMessage) {
-            showNotice(timeoutMessage || 'SideTone did not answer. Turn Camera FX on in SideTone with the switch above this panel, then try again.', 'error');
+            showNotice(timeoutMessage || 'SideTone did not answer. Turn Camera FX on in SideTone on the Extensions page, then try again.', 'error');
           }
         }, 2500);
       }
@@ -1658,13 +1658,13 @@ details.advanced .details-body { padding: 0 0 12px; display: grid; gap: var(--sp
         $('btn-preset-save').addEventListener('click', function () {
           readDraftFromForm();
           if (!state.draft) return;
-          if (!panelCanEdit()) { showNotice('Camera FX is off in SideTone. Turn it on with the switch above this panel, then save the preset.', 'error'); return; }
+          if (!panelCanEdit()) { showNotice('Camera FX is off. Turn it on in SideTone on the Extensions page, then save the preset.', 'error'); return; }
           if (!state.draftSaved) state.draft.id = uniqueId(state.draft.id, savedPresets(), '');
           sendAction('savePreset', { preset: state.draft }, 'Saving preset…', 'Saving did not answer. Turn Camera FX on in SideTone and try again.');
         });
         $('btn-preset-delete').addEventListener('click', function () {
           if (!state.draft) return;
-          if (!panelCanEdit()) { showNotice('Camera FX is off in SideTone. Turn it on with the switch above this panel, then delete the preset.', 'error'); return; }
+          if (!panelCanEdit()) { showNotice('Camera FX is off. Turn it on in SideTone on the Extensions page, then delete the preset.', 'error'); return; }
           sendAction('deletePreset', { id: state.draft.id }, 'Deleting preset…', 'Deleting did not answer. Turn Camera FX on in SideTone and try again.');
           state.draftSaved = false;
         });

@@ -1,6 +1,6 @@
-Sidetone branch: extensions-index-camera-fx @ 3c0da1a
+Sidetone branch: HEAD @ 5fded19
 Package: sidetone-camera-fx-0.6.0.zip sha256=31d19465e073e3d3b9b610c242760f7b6393b8ab59f40c2ffc20827023ed520b
-Own test profile: C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-Zvoi1Z\profile
+Own test profile: C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-fxBY0l\profile
 PASS branch test mode is active for an unpackaged app
 PASS local test mode index lists Camera FX from the fixture folder (3 entries)
 PASS invalid manifest (unknown x-perSound field) is refused with INVALID_PACKAGE (INVALID_PACKAGE: The extension manifest for "sidetone-camera-fx-invalid" is invalid: x-perSound is not allowed.)
@@ -14,11 +14,11 @@ PASS host panel protocol refuses other panel paths
 PASS settings form accepts the OBS URL
 PASS unreachable OBS fails enable with OBS_NOT_CONNECTED message and toggle off (OBS_NOT_CONNECTED: Extension "sidetone-camera-fx" failed to enable: OBS is not connected. Start OBS and enable the WebSocket server on port 4455.)
 PASS stored record keeps the error and is off
-PASS host secret store encrypts the OBS password on disk (C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-Zvoi1Z\profile\extension-secrets.json)
+PASS host secret store encrypts the OBS password on disk (C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-fxBY0l\profile\extension-secrets.json)
 PASS settings form saves OBS URL, overlay size and Test action
 PASS Camera FX enables and becomes Ready with mock OBS (status ready)
-PASS OBS password came from the host secret store and the host data folder exists (C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-Zvoi1Z\profile\extension-data\sidetone-camera-fx)
-PASS OBS got a Browser Source with the local overlay URL above the camera (http://127.0.0.1:56521/overlay.html?token=862307fa233bfed1de752f3e6e7b921c1a6c59450a58aeef)
+PASS OBS password came from the host secret store and the host data folder exists (C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-fxBY0l\profile\extension-data\sidetone-camera-fx)
+PASS OBS got a Browser Source with the local overlay URL above the camera (http://127.0.0.1:58686/overlay.html?token=f95675ec8854222e5f09fe94248a1260e889e528106bd074)
 PASS OBS scene has camera at index 0 and overlay on top (0:SideTone Camera, 1:SideTone Camera FX Overlay)
 PASS panel relay ready returns state with version, overlay URL and password flag (state received)
 PASS panel relay stores the OBS password in the host secret store, encrypted on disk (stored)

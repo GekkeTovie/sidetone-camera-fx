@@ -2,11 +2,11 @@
 
 This guide covers the SideTone extension (main path), the bundled virtual camera, the
 optional OBS setup, and the standalone companion app. Camera FX 0.6.0 targets upstream
-`Dolfijn004/Sidetone` `extensions-infrastructure` @ `ff890bc` (v1.2.0): `onEnable(context)`
-with `context.secrets.get`, `onDisable()`, `onSignal(signal, { choice, test,
-secrets, ... })` and, when the host supports the panel, `onPanelMessage(message,
-{ post, secrets, getSecret, setSecret, deleteSecret, ... })`. The release manifest and
-zip include the sandboxed panel (`panel.html`). See
+`Dolfijn004/Sidetone` `main` @ `50eb0f9` / `extensions-infrastructure` @ `5fded19`
+(1.3.0): `onEnable(context)` with `context.secrets.get`, `permissions`, `dataDirectory`
+and `log`, `onDisable()`, `onSignal(signal, { choice, test, ... })` and
+`onPanelMessage(message, { post, setSecret, deleteSecret, ... })`. The release manifest
+and zip include the sandboxed panel (`panel.html`). See
 [VIRTUALCAM.md](VIRTUALCAM.md), [TESTING.md](TESTING.md) and
 [FEEDBACK-FOR-DOLFIJN004.md](FEEDBACK-FOR-DOLFIJN004.md).
 
@@ -38,20 +38,19 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.6.0.zip --index ind
 `release/sidetone-camera-fx-0.6.0.zip.sha256` and updates the sha256 in root
 `index.json`.
 
-### 2. Install in SideTone (upstream `extensions-infrastructure` or PR #25 branch)
+### 2. Install in SideTone (upstream `main` / `extensions-infrastructure`, 1.3.0)
 
 1. SideTone reads its index `extensions/index.json`. The public entry for
    `sidetone-camera-fx` is only added after this repo and the release are public.
 2. For local development, test mode reads a local test index and zip
    (`npm run start:extensions` with fixtures in `tests/fixtures/extensions/`).
-   `scripts/sidetone-upstream-host-test.mjs` exercises the real upstream 1.2.0 host with
-   the default zip; `scripts/sidetone-branch-host-test.mjs` exercises the old panel fork
-   checkout (`7007464`). On the rebased PR branch, `npm test` covers the panel, protocol,
-   Test choice and UI.
+   `scripts/sidetone-upstream-host-test.mjs` exercises the older upstream 1.2.0 host
+   with the default zip; `scripts/sidetone-branch-host-test.mjs` exercises a real host
+   checkout (use `extensions-infrastructure @ 5fded19`, also in `main @ 50eb0f9` and
+   `v1.3.0`).
 3. The host downloads the zip, verifies manifest, version and sha256, and unpacks it
    into the extension's own folder (`sidetone-extension.json`, `main.mjs`, `icon.png`,
-   `overlay/`, `virtualcam/`, and `panel.html` only in the panel variant). The default
-   manifest has only the fields upstream 1.2.0 accepts.
+   `overlay/`, `virtualcam/` and `panel.html`).
 4. A fresh install loads no extension code. Open **Extensions**, install/enable
    **Camera FX**, and review the two permissions:
    - `obs` — connects to OBS to run the action you chose;
@@ -60,16 +59,18 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.6.0.zip --index ind
    `permissions.has(name)` to the extension. If `obs` or `local-overlay` is missing,
    Camera FX returns `{ status: 'needs_setup' }`: the extension stays on, gets no
    signals and shows no Test button until you fix it and save settings or toggle it.
-5. After enabling, the detail view shows the settings form from the manifest `settings`
-   schema, the **Secrets** form (declared `obs-password`), the **Per sound** section
-   built from `soundSettings`, and the log section. On the panel-capable PR branch (or
-   old fork), the panel variant also shows the sandboxed Camera FX panel (`panel.html`:
+5. After enabling, SideTone 1.3.0 shows **Camera FX** as a sidebar item under **Deck**.
+   The item opens the sandboxed Camera FX panel (`panel.html`) as a full page with the
    seven-step route: Start, Effects, My effects (custom presets with live preview),
-   Sound sync, Virtual camera, collapsed Advanced and Activity). The panel also handles
-   overlay URL copy, Test action, clean plate capture, OBS password set/clear and
-   virtual camera status/install/uninstall. Change host settings and Per sound choices
-   in the forms above the panel; the panel cannot write them and does not receive the
-   full sound library.
+   Sound sync, Virtual camera, Advanced and Activity. The panel also handles overlay
+   URL copy, Test action, clean plate capture, OBS password set/clear and virtual
+   camera status/install/uninstall. The Extensions page still shows the settings form
+   from the manifest `settings` schema, the **Secrets** form (declared `obs-password`),
+   the **Per sound** section built from `soundSettings` and the log section; the detail
+   dialog has an **Open Camera FX** button. Change host settings and Per sound choices
+   on the Extensions page. SideTone 1.3.0 also offers `sidetone.*` panel requests for the
+   sound library, choices and settings, but Camera FX 0.6.0's panel does not call them
+   yet.
 
 ### 3. OBS preparation
 
@@ -83,12 +84,11 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.6.0.zip --index ind
    `SideTone Camera FX` with the camera at the bottom and the Browser Source
    `SideTone Camera FX Overlay` above it, then switches your virtual camera output
    manually (once) to that scene.
-5. OBS password: on upstream 1.2.0 enter it in the **Secrets** form as `obs-password`
-   and press **Save**. On the panel fork you can also type it in the Camera FX panel.
-   The host stores it encrypted (`extension-secrets.json` in SideTone userData,
-   `safeStorage`/DPAPI on Windows); legacy key `obsPassword` and the
-   `SIDETONE_OBS_PASSWORD` environment variable remain fallbacks. The password never
-   goes into `extensions.json`, the overlay or logs.
+5. OBS password: enter it in the **Secrets** form as `obs-password` and press
+   **Save**, or type it in the Camera FX panel. The host stores it encrypted
+   (`extension-secrets.json` in SideTone userData, `safeStorage`/DPAPI on Windows);
+   legacy key `obsPassword` and the `SIDETONE_OBS_PASSWORD` environment variable remain
+   fallbacks. The password never goes into `extensions.json`, the overlay or logs.
 
 ### 4. Settings and per-sound choices
 
@@ -99,9 +99,9 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.6.0.zip --index ind
 - Per-sound choices live in `choicesByExtensionId['sidetone-camera-fx'][soundId]` and
   are flat `soundSettings` values: `{ action, preset, overlayOffsetMs, durationMs,
   flashOpacity, flashPulses, hideSeconds, bossName, "censoredBox.x/y/w/h" }`. No choice
-  means the sound does nothing. Use **Per sound** in the detail view: tick **Use for
-  this sound**, choose one of the 16 actions or **Custom Effect**, fill the extra
-  fields and save.
+  means the sound does nothing. On the Extensions page choose Camera FX and use
+  **Per sound**: tick **Use for this sound**, choose one of the 16 actions or
+  **Custom Effect**, fill the extra fields and save.
 - The **Test** button sends `soundId: "test"` with `choice: null` and `test: true`
   when no Test sound is picked; Camera FX runs the action in the `testAction` setting
   (default `element-of-surprise`). Pick a library sound with a saved choice in the Test
@@ -119,9 +119,10 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.6.0.zip --index ind
 3. Press **Save preset**. The preset is written to `camera-fx-presets.json` in the
    extension data folder. Press **Copy code** to get its preset code (for example
    `party-pop`).
-4. In SideTone's **Per sound** form above the panel, tick **Use for this sound**, choose
-   **Custom Effect**, paste the code in **Custom preset code**, optionally fill **Visual
-   timing offset** (-500 to 500 ms) and save.
+4. On SideTone's Extensions page open Camera FX and its **Per sound** section for that
+   sound, tick **Use for this sound**, choose **Custom Effect**, paste the code in
+   **Custom preset code**, optionally fill **Visual timing offset** (-500 to 500 ms)
+   and save.
 5. Press the host **Test** button or play the sound. The Activity and Sound sync tabs
    show the recent sound with its chosen Custom Effect and a **Test sound** button.
 

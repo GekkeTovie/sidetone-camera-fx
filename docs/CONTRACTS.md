@@ -113,7 +113,8 @@ commit `7007464`, based on `extensions-infrastructure` @ `96edbae`; PR #25 again
   (max 512 KB); the old preview panel (`src/panel/`) stays in the repo only.
 - Release `sidetone-camera-fx-0.4.0.zip` + `.sha256`; index entry shape
   `{schemaVersion: 1, extensions: [{id, name, description, repo, releaseTag, asset,
-  sha256}]}`. No entry in the public index while the repo is private.
+  sha256}]}`. The repo is public, but the public index still lists only Webhook; Camera
+  FX was removed in `3b3693a` while it was in development.
 
 Full details and the gap list: [SHELL-CONTRACT.md](SHELL-CONTRACT.md) and
 [FEEDBACK-FOR-DOLFIJN004.md](FEEDBACK-FOR-DOLFIJN004.md).

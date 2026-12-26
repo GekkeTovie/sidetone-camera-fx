@@ -90,6 +90,9 @@ test('root manifest is valid and uses the agreed names', () => {
   assert.ok(!/<script\b[^>]*\bsrc=/i.test(panelHtml), 'panel has no external script');
   assert.ok(!/<link\b[^>]*\bhref=/i.test(panelHtml), 'panel has no external stylesheet');
   assert.ok(!/(?:src|href)=["']https?:/i.test(panelHtml), 'panel loads no remote URLs');
+  assert.doesNotMatch(panelHtml, /above this panel/i, 'panel copy does not assume a detail-dialog placement');
+  assert.doesNotMatch(panelHtml, /Test button above/i, 'panel copy points at the Extensions page, not a host button above');
+  assert.match(panelHtml, /Extensions page/, 'panel copy tells the user where the SideTone controls live');
   // Bundled virtual camera and its source/licences must be in the repo.
   for (const rel of [
     'virtualcam/bin/obs-virtualcam-module64.dll',

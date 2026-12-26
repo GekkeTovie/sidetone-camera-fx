@@ -151,13 +151,13 @@ engine clamps every value again.
 ## OBS password and host secret store
 
 Camera FX reads its OBS password from the host secret store with
-`context.getSecret('obsPassword')`. When no secret is stored, it falls back to the
-environment variable `SIDETONE_OBS_PASSWORD`. A `setObsPassword` message from the panel
-calls `context.setSecret('obsPassword', password)` and reconnects OBS;
-`clearObsPassword` calls `context.deleteSecret('obsPassword')` and reconnects. The host
-stores secrets per extension id in `extension-secrets.json` in userData (encrypted with
-Electron `safeStorage` / DPAPI on Windows, never plain text) and deletes them when the
-extension is removed.
+`context.secrets.get('obs-password')` (the legacy fork key `obsPassword` and the
+`SIDETONE_OBS_PASSWORD` environment variable remain fallbacks). A `setObsPassword`
+message from the panel calls `context.setSecret('obs-password', password)` and
+reconnects OBS; `clearObsPassword` calls `context.deleteSecret('obs-password')` and
+reconnects. The host stores secrets per extension id in `extension-secrets.json` in
+userData (encrypted with Electron `safeStorage` / DPAPI on Windows, never plain text)
+and deletes them when the extension is removed.
 
 The password never goes into `settings`, `extensions.json`, the overlay or the log. The
 panel only shows whether a password is stored; it never reads the value back.
@@ -172,18 +172,33 @@ with:
 `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'`
 
 The iframe uses `sandbox="allow-scripts"` and `referrerpolicy="no-referrer"`, so the
-panel has no same-origin access to SideTone and no network access. Camera FX 0.4.0's
-panel is a compact companion to the host forms:
+panel has no same-origin access to SideTone and no network access. SideTone 1.3.0
+(commit `8fa3262`) gives every installed extension with `panel` a sidebar item under
+Deck and serves this iframe in its own full-page view; the detail dialog has an
+`Open Camera FX` button instead of a second iframe. The host test passes 64/64 on
+`extensions-infrastructure @ 5fded19` (also in `main @ 50eb0f9` and `v1.3.0`). The
+Camera FX 0.6.0 panel (local copy updated on 26 Dec 2026 for the sidebar placement)
+provides:
 
 - live status, OBS/overlay/latency details, error message and overlay URL with Copy;
-- **Test action** (runs `testAction`) and **Capture clean plate**;
-- OBS password field with **Save password** and **Clear stored password**.
+- the seven-step route Start, Effects, My effects, Sound sync, Virtual camera,
+  Advanced and Activity, with custom preset save/delete and Test on overlay;
+- Test action, clean plate capture, panic clear, OBS password set/clear and virtual
+  camera status/install/uninstall.
 
-Panel to extension messages: `ready`, `refresh`, `test`, `captureCleanPlate`,
-`setObsPassword` (`payload.password`), `clearObsPassword`. Extension to panel:
-`state` (`{ version, status, overlayUrl, hasPassword, testAction }`) and `notice`
-(`{ message, kind }`). Invalid messages are refused by the host with `INVALID_CONFIG`
+Panel to extension messages: `ready`, `refresh`, `test`, `testPreset`, `testSound`,
+`savePreset`, `deletePreset`, `captureCleanPlate`, `panic`, `setObsPassword`
+(`payload.password`), `clearObsPassword`, `vcamStatus`, `vcamRefresh`, `vcamInstall`,
+`vcamUninstall`. Extension to panel: `state` (`version`, `status`, `overlayUrl`,
+`hasPassword`, `testAction`, `vcam`, `settings`, `presets`, `activity`) and `notice`
+(`message`, `kind`). Invalid messages are refused by the host with `INVALID_CONFIG`
 and ignored by the renderer when malformed.
+
+SideTone 1.3.0 (`5fded19`) also reserves panel host requests
+`sidetone.getSoundLibrary`, `sidetone.saveChoice`, `sidetone.saveSettings`,
+`sidetone.testChoice` and `sidetone.openChoiceForm`, answered with
+`sidetone.response`. Camera FX 0.6.0's panel does not call them yet; sound links and
+settings stay on the Extensions page.
 
 The old larger preview panel (`src/panel/panel.html`, `panel.js`, `panel.css`) stays in
 the repo for local preview and tests only; it is not in the release zip.
@@ -278,9 +293,10 @@ node scripts/verify-package.mjs release/sidetone-camera-fx-0.4.0.zip --index ind
 ```
 
 - The public index is `extensions/index.json` in `Dolfijn004/Sidetone` on `main`. The
-  host `EXTENSIONS.md` forbids an entry for a private repository. This repo is private,
-  so no entry or PR is sent. `index.json` in this repo and `dev/index.local.json` are
-  local test fixtures only.
+  repo and v0.6.0 release are public now, but the index on `main`, `v1.3.0` and
+  `extensions-infrastructure` still lists only Webhook; Camera FX was removed in
+  `3b3693a` while it was in development. `index.json` in this repo and
+  `dev/index.local.json` are local test fixtures only.
 
 ## Older local shell simulation (not used by SideTone)
 
@@ -319,10 +335,13 @@ node scripts/local-install-test.mjs
 SIDETONE_BRANCH_DIR="C:/Users/TovieIT/PC Chats/Sidetone" node scripts/sidetone-branch-host-test.mjs
 ```
 
-Results on 22 December 2026 for 0.6.0: `npm test` 118 pass; real Sidetone 1.2.0
-desktop branch host test 64 pass (script also supports the old fork host); real-app
-panel check in `.test-profile` saved a preset and sent a `custom` cue to the overlay.
-Evidence: `dev/local-install-test-output.txt`, `dev/branch-host-test-output.txt`,
+Results on 26 December 2026 for 0.6.0: `npm test` 118 pass; `npm run typecheck` pass;
+real host test on `extensions-infrastructure @ 5fded19` (also in `main @ 50eb0f9` and
+`v1.3.0`) 64 pass, 0 fail, saved in `dev/branch-host-test-ext-5fded19.txt` and
+`dev/branch-host-test-output.txt`; earlier runs on `7b21693` and `3b3693a` are saved
+in `dev/branch-host-test-main-7b21693.txt` and `dev/branch-host-test-ext-3b3693a.txt`.
+Real-app panel check in `.test-profile` (Sidetone 1.2.0) saved a preset and sent a
+`custom` cue to the overlay. Evidence: `dev/local-install-test-output.txt`,
 `docs/evidence/_app-panel-evidence.json`.
 
 

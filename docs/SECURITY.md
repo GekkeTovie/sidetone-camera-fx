@@ -127,5 +127,6 @@ Manifest permissions are objects with a one-line reason:
 - `node scripts/verify-package.mjs release/sidetone-camera-fx-0.4.0.zip --index index.json --version 0.4.0`
   verifies the zip, strict branch manifest fields, icon/entry/panel presence and size,
   version/tag/asset and hash.
-- The repo is private; the public index entry (`extensions/index.json` in
-  `Dolfijn004/Sidetone`) is only added after the repo and release are public.
+- The repo and v0.6.0 release are public, but the public index entry
+  (`extensions/index.json` in `Dolfijn004/Sidetone`) currently lists only Webhook;
+  Camera FX was removed in `3b3693a` while it was in development.

@@ -1,0 +1,69 @@
+Sidetone branch: HEAD @ 3b3693a
+Package: sidetone-camera-fx-0.6.0.zip sha256=31d19465e073e3d3b9b610c242760f7b6393b8ab59f40c2ffc20827023ed520b
+Own test profile: C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-mBZDMu\profile
+PASS branch test mode is active for an unpackaged app
+PASS local test mode index lists Camera FX from the fixture folder (3 entries)
+PASS invalid manifest (unknown x-perSound field) is refused with INVALID_PACKAGE (INVALID_PACKAGE: The extension manifest for "sidetone-camera-fx-invalid" is invalid: x-perSound is not allowed.)
+PASS invalid package left no install folder
+PASS Camera FX installs from the test index (status off)
+PASS installed manifest is valid under the branch validator and declares the panel
+PASS installed package holds entry, icon, panel and overlay assets
+PASS installed panel is self-contained and within the host limit (108851 bytes)
+PASS host serves the installed panel on sidetone-panel:// with a strict CSP (status 200, default-src 'none'; script-src 'unsafe-inline'; style-src 'u...)
+PASS host panel protocol refuses other panel paths
+PASS settings form accepts the OBS URL
+PASS unreachable OBS fails enable with OBS_NOT_CONNECTED message and toggle off (OBS_NOT_CONNECTED: Extension "sidetone-camera-fx" failed to enable: OBS is not connected. Start OBS and enable the WebSocket server on port 4455.)
+PASS stored record keeps the error and is off
+PASS host secret store encrypts the OBS password on disk (C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-mBZDMu\profile\extension-secrets.json)
+PASS settings form saves OBS URL, overlay size and Test action
+PASS Camera FX enables and becomes Ready with mock OBS (status ready)
+PASS OBS password came from the host secret store and the host data folder exists (C:\Users\TovieIT\AppData\Local\Temp\sidetone-camera-fx-branch-mBZDMu\profile\extension-data\sidetone-camera-fx)
+PASS OBS got a Browser Source with the local overlay URL above the camera (http://127.0.0.1:61761/overlay.html?token=7c462e4091afe9e6296e724f1447fe9d7b50ee53aa6666b0)
+PASS OBS scene has camera at index 0 and overlay on top (0:SideTone Camera, 1:SideTone Camera FX Overlay)
+PASS panel relay ready returns state with version, overlay URL and password flag (state received)
+PASS panel relay stores the OBS password in the host secret store, encrypted on disk (stored)
+PASS panel relay clears the stored OBS password (cleared)
+PASS panel relay password change reconnects OBS and reports ready again (status ready)
+PASS panel relay rejects an invalid message with INVALID_CONFIG (INVALID_CONFIG)
+PASS panel ready state carries 0.6.0 settings, presets and activity (version 0.6.0)
+PASS panel relay saves a custom preset to the data folder and reports it (saved)
+PASS panel relay Test preset runs the custom effect on the real overlay (cue=custom)
+PASS panel relay deletes a custom preset from the data folder and reports it (deleted)
+PASS Test button (test signal, choice null) runs the configured Test action (cue=za-warudo)
+PASS Test action reached OBS (screenshot) and the overlay page (OBS requests: GetSourceScreenshot)
+PASS Test button keeps Camera FX ready and clears the previous last error
+PASS extension log lines arrive on the host log channel with the extension prefix (26 lines)
+PASS no log line contains the OBS password
+PASS detail view gets the last log lines of the extension (26 lines)
+PASS panel relay Test runs the configured Test action and posts a result notice (cue=za-warudo)
+PASS per-sound choice (soundSettings schema) saves for one sound ({"action":"you-died","durationMs":3000,"flashOpacity":0.65,"flashPulses":2,"hideSeconds":8,"bossName":"STREAM BOSS","censoredBox.x":0.3,"censoredBox.y":0.2,"censoredBox.w":0.4,"censoredBox.h":0.4})
+PASS invalid per-sound action is refused with INVALID_CONFIG
+PASS Test button with a chosen sound sends its saved choice instead of testAction (cue=you-died)
+PASS Test with a chosen sound reached OBS with a camera screenshot (OBS requests: GetSourceScreenshot)
+PASS Test button refuses an invalid sound id with INVALID_CONFIG (INVALID_CONFIG)
+PASS sound.play without a choice is delivered to the ready extension
+PASS sound without a choice runs no action (no overlay cue, no OBS request) (cues 4->4, OBS 0)
+PASS sound.play with a choice is delivered
+PASS chosen effect (you-died) runs on the overlay page (cue=you-died, duration=3000)
+PASS chosen effect reached OBS with a camera screenshot (OBS requests: GetSourceScreenshot)
+PASS choice came from extensions.json under the extension id and sound id
+PASS toggle off stops the extension and reports off (status off)
+PASS toggle off disables nothing in OBS and removes no source
+PASS toggle on again becomes Ready and recreates the overlay server (status ready)
+PASS new overlay URL after re-enable has a fresh token
+PASS busy overlay port fails with OVERLAY_PORT_IN_USE and turns the toggle off (OVERLAY_PORT_IN_USE: Extension "sidetone-camera-fx" failed to enable: The local overlay port is already in use. Close the other Camera FX instance and try again.)
+PASS missing clean plate fails enable with ASSET_MISSING (ASSET_MISSING: Extension "sidetone-camera-fx" failed to enable: The clean plate file "missing-plate.jpg" is missing.)
+PASS wrong OBS password from the host secret store fails enable with OBS_AUTH_FAILED and turns the toggle off (OBS_AUTH_FAILED: Extension "sidetone-camera-fx" failed to enable: OBS rejected the password. Check the OBS WebSocket password in SideTone.)
+PASS missing OBS password in the host secret store fails enable with OBS_AUTH_FAILED (OBS_AUTH_FAILED: Extension "sidetone-camera-fx" failed to enable: OBS rejected the password. Check the OBS WebSocket password in SideTone.)
+PASS invalid settings are refused with INVALID_CONFIG
+PASS valid settings save again
+PASS enable after fixes becomes Ready
+PASS Test with OBS gone reports OBS_NOT_CONNECTED and keeps the extension on (OBS_NOT_CONNECTED: Extension "sidetone-camera-fx" onSignal failed: OBS is not connected.)
+PASS final toggle off reports off
+PASS onEnable returning needs_setup keeps the extension on and shows Needs setup (status needs_setup)
+PASS an extension in needs_setup gets no Test signal (LOAD_FAILED)
+PASS needs_setup extension toggles off
+PASS no forbidden OBS requests were sent
+PASS signals used the contract source values
+
+Summary: 64 passed, 0 failed

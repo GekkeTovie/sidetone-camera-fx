@@ -21,27 +21,35 @@ server (`scripts/mock-obs.mjs`), fake SideTone service/shell and a real overlay
 WebSocket client. The real-app panel check additionally needs the Sidetone desktop
 test build and a running mock OBS.
 
-## Current test status (measured 20-22 December 2026)
+## Current test status (measured 26 December 2026)
 
 - `npm test`: **118 tests, 118 pass, 0 fail** (includes extraction and execution of
-  the release zip `main.mjs` against mock OBS and overlay).
+  the release zip `main.mjs` against mock OBS and overlay; the manifest test also
+  checks that the root `panel.html` copy no longer assumes a detail-dialog placement).
 - `npm run typecheck`: pass.
 - `node scripts/local-install-test.mjs`: **53 passed, 0 failed** (saved in
   `dev/local-install-test-output.txt`).
 - `node scripts/sidetone-upstream-host-test.mjs` against real
   `upstream/extensions-infrastructure` @ `ff890bc` (v1.2.0) and the default release
   zip: **15 passed, 0 failed**.
-- `SIDETONE_BRANCH_DIR="C:/Users/TovieIT/Desktop/Sidetone-extensies" node
-  scripts/sidetone-branch-host-test.mjs` against the Sidetone 1.2.0 desktop branch
-  (`extensions-index-camera-fx` @ `3c0da1a`): **64 passed, 0 failed** (saved in
-  `dev/branch-host-test-output.txt`). This includes 0.6.0 `savePreset`, `deletePreset`
-  and `testPreset` through the real panel relay; the script also supports the old
+- `SIDETONE_BRANCH_DIR=<checkout> node scripts/sidetone-branch-host-test.mjs`
+  against the current upstream host: **64 passed, 0 failed** on
+  `sidetone-upstream/extensions-infrastructure` @ `5fded19` (also in
+  `sidetone-upstream/main` @ `50eb0f9` and tag `v1.3.0`), saved in
+  `dev/branch-host-test-ext-5fded19.txt` and `dev/branch-host-test-output.txt`.
+  Earlier runs on `main @ 7b21693` and `extensions-infrastructure @ 3b3693a` are saved
+  in `dev/branch-host-test-main-7b21693.txt` and `dev/branch-host-test-ext-3b3693a.txt`.
+  This includes 0.6.0 `savePreset`, `deletePreset` and `testPreset` through the real
+  panel relay, the 1.3.0 sidebar panel, the safe panel host API and the 1.2.0
+  update/rollback and icon host code; the script also supports the old
   `createExtensionSecretStore` host.
 - **Real Sidetone 1.2.0 desktop test app** (`.test-profile` with mock OBS on port
   4455): panel 0.6.0 showed `Ready`; the panel saved a green preset to
   `extension-data/sidetone-camera-fx/camera-fx-presets.json`; Test on overlay reached
   a real overlay WebSocket client with `actionId: custom`, `durationMs: 1200`.
-  Evidence: `docs/evidence/app-panel-real.png`, `_app-panel-evidence.json`.
+  Evidence: `docs/evidence/app-panel-real.png`, `_app-panel-evidence.json`. The real
+  desktop app run on 1.3.0 itself is not done yet; the host code path is covered by
+  the branch-host test on `5fded19`.
 - **Panel and sync evidence:** `docs/evidence/panel-*.png`,
   `_panel-capture.json`, `custom-green-frame.png`, `_custom-sync-evidence.json`.
 - `node scripts/verify-package.mjs` on the 0.6.0 zip: OK.
