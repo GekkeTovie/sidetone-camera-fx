@@ -1,5 +1,13 @@
 # Camera FX full-page panel · SideTone 1.3.0 candidate
 
+Branch note (30 December 2026): this work is now commit `HEAD` on `feat/panel-host-requests`,
+based on `main` at `d0aae72`. During that rebase one copy line in `panel.html` changed
+to the later Extensions-page wording; everything else matches the tested candidate
+`6d5951a36cec3a7d3c6887aa699a3be7b305c14e7bdec3b0e463058eb88dd3bb`. The branch panel is
+`dc68358ef92b7c78c8e4d889095063db3990dae6f1297003093bde05d8187e28`. The seven script
+tests pass on the branch; the native full-page evidence below was taken on the
+candidate before that one-line copy change.
+
 Local review only, not a released version or installer. The only runtime change is the inline, sandboxed `panel.html`. Host: `Dolfijn004/Sidetone` v1.3.0 `61562cbeb69640b7985d8a0c31aaee9a7cc4c843`; request API `5fded194dfecbf9ba86d03e96deaf88324344325`. Extension starts from `GekkeTovie/sidetone-camera-fx` `efcc5bed32dd6a513675c115de8bf1a26d5c4509`, child of v0.6.0 `af126051c7ca5ef78113d53daa37381083c925d9`.
 
 ## What to try

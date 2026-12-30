@@ -197,8 +197,35 @@ and ignored by the renderer when malformed.
 SideTone 1.3.0 (`5fded19`) also reserves panel host requests
 `sidetone.getSoundLibrary`, `sidetone.saveChoice`, `sidetone.saveSettings`,
 `sidetone.testChoice` and `sidetone.openChoiceForm`, answered with
-`sidetone.response`. Camera FX 0.6.0's panel does not call them yet; sound links and
-settings stay on the Extensions page.
+`sidetone.response`.
+
+Branch `feat/panel-host-requests` wires the panel to those requests. `panel.html` gains a
+`<script id="camera-fx-host13">` block with a small request/response helper. It asks
+only from the parent frame (`window.parent`), checks `e.source === window.parent`, and
+requires the matching `requestId` for every `sidetone.response`.
+
+- **Sound sync → Sound links** uses `sidetone.getSoundLibrary` in pages of 25 and
+  follows the returned `nextOffset`. The list shows only the current page; the sound
+  picker, effect picker, custom preset code and draft state stay in the panel.
+- **Preview draft** sends `sidetone.testChoice` with the draft choice and the sound id.
+  It never saves. Quick preview is limited to Boss Intro, Censored and Togi Sunflower
+  (no flash, capture or custom media).
+- **Save choice** sends `sidetone.saveChoice`. Choosing `No effect` sends `choice: null`
+  to clear the saved link. The panel shows Unsaved / Saved / No saved choice from the
+  host's confirmation and never re-sends a write after a timeout.
+- **More options in Per sound** sends `sidetone.openChoiceForm` and points at the
+  Extensions page Per sound form. Unknown optional fields in a saved choice are kept
+  when the draft changes only the action or preset code.
+- **Advanced → Default sound timing** reads `sidetone.saveSettings` with an empty patch
+  and writes only the integer `overlayOffsetMs` (-500..500). Other settings, secrets and
+  flash opt-ins are not sent from the panel.
+- On a host without these requests (for example SideTone 1.2) the request times out; the
+  panel shows the manual Extensions → Camera FX → Details → Per sound path and disables
+  the quick editor. A conflicting external change is shown instead of overwritten.
+
+`tests/real-panel-host13.test.mjs` runs the exact bundled script from `panel.html` in a
+DOM stub and covers paging, source and request-id checks, drafts, conflicts, the ACK
+wait, timeout fallback and optional field preservation.
 
 The old larger preview panel (`src/panel/panel.html`, `panel.js`, `panel.css`) stays in
 the repo for local preview and tests only; it is not in the release zip.
@@ -334,6 +361,9 @@ npm run package:release
 node scripts/local-install-test.mjs
 SIDETONE_BRANCH_DIR="C:/Users/TovieIT/PC Chats/Sidetone" node scripts/sidetone-branch-host-test.mjs
 ```
+
+Results on 30 December 2026 on branch `feat/panel-host-requests`: `npm test` 125 pass,
+0 fail (including `tests/real-panel-host13.test.mjs` 7 pass); `npm run typecheck` pass.
 
 Results on 26 December 2026 for 0.6.0: `npm test` 118 pass; `npm run typecheck` pass;
 real host test on `extensions-infrastructure @ 5fded19` (also in `main @ 50eb0f9` and

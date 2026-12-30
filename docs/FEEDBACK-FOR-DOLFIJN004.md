@@ -1,20 +1,24 @@
 # Feedback for Dolfijn004: Camera FX and the SideTone extension host
 
-Status: 26 December 2026. Upstream `Dolfijn004/Sidetone` `main` is `50eb0f9` (24 Dec,
-after the `v1.3.0` tag at `61562cb`); `extensions-infrastructure` is `5fded19`
+Status: 30 December 2026. Upstream `Dolfijn004/Sidetone` `main` is `6753a38` (`v1.5.0`,
+30 Dec). The extension host files (`electron/extensions*.ts`, `src/shared/extensions.ts`,
+`src/renderer-extensions.ts`, `EXTENSIONS.md`) and `extensions/index.json` are unchanged
+since `50eb0f9` (24 Dec, after the `v1.3.0` tag at `61562cb`), so all earlier checks on
+`50eb0f9` and `v1.3.0` still hold; `extensions-infrastructure` is `5fded19`
 (22 Dec, safe panel host API). PR #25 (sandboxed panels, secrets, Test sound picker)
 and PR #26 (Camera FX index entry) are merged. Camera FX 0.6.0 passes the real host
 test (64 passed, 0 failed) against `extensions-infrastructure @ 5fded19`, which is
-also in `main @ 50eb0f9` and `v1.3.0`; saved in
+also in `main @ 50eb0f9`, `v1.3.0` and `v1.5.0`; saved in
 `dev/branch-host-test-ext-5fded19.txt` and `dev/branch-host-test-output.txt`.
 Earlier runs on `main @ 7b21693` and `extensions-infrastructure @ 3b3693a` are saved
 in `dev/branch-host-test-main-7b21693.txt` and `dev/branch-host-test-ext-3b3693a.txt`.
 
-The public extension index still contains only Webhook (`v0.3.0`) on `main @ 50eb0f9`,
-`v1.3.0` and `extensions-infrastructure @ 5fded19`. PR #26 merged a Camera FX `v0.5.1`
-entry on 21 December (`7536ea2`), then `3b3693a` removed it before 1.2.0 because the
-extension was still in development. The Camera FX repo and v0.6.0 release are public
-now; re-adding the entry is a decision for Dolfijn.
+The public extension index still contains only Webhook (`v0.3.0`) on `main @ 6753a38`,
+`v1.5.0`, `v1.3.0` and `extensions-infrastructure @ 5fded19`. PR #26 merged a Camera FX
+`v0.5.1` entry on 21 December (`7536ea2`), then `3b3693a` removed it before 1.2.0 because
+the extension was still in development. The Camera FX repo and v0.6.0 release are public
+now; re-adding the entry is a decision for Dolfijn. The ready index change and the
+exact question for Dolfijn are in [INDEX-RE-ADD.md](INDEX-RE-ADD.md).
 
 ## Built in the host branch and used by Camera FX 0.4.0
 
@@ -92,11 +96,15 @@ Checked on `extensions-infrastructure @ 5fded19` and `main @ 50eb0f9`:
 
 New in `5fded19`: reserved panel host requests `sidetone.getSoundLibrary`,
 `sidetone.saveChoice`, `sidetone.saveSettings`, `sidetone.testChoice` and
-`sidetone.openChoiceForm`, validated by the host. Camera FX 0.6.0's panel does not use
-those requests yet: it still relies on the Extensions page for full sound links and
-settings. The smallest next step in Camera FX is a small request/response helper in
-`panel.html` and then use `getSoundLibrary` + `saveChoice` on Sound sync and
-`saveSettings` on Advanced; OBS chroma key stays extension-owned (point 4 below).
+`sidetone.openChoiceForm`, validated by the host. The Camera FX panel on branch
+`feat/panel-host-requests` (based on local `main` at `d0aae72`, not released yet) now uses
+all five: Sound sync → Sound links reads the library in pages of 25, previews a draft
+with `testChoice` without saving, saves or clears a link with `saveChoice`, and opens
+the host form with `openChoiceForm`; Advanced reads and writes only the integer
+`overlayOffsetMs` with `saveSettings`. The seven script tests in
+`tests/real-panel-host13.test.mjs` pass; the panel request and response shapes match the
+host handlers at `6753a38` (same code as `5fded19`). OBS chroma key stays
+extension-owned (point 4 below).
 
 ## Still open or pending
 
@@ -131,12 +139,14 @@ settings. The smallest next step in Camera FX is a small request/response helper
    Request: once third-party sandboxing exists, let the user refuse a permission and
    pass that refusal in `context.permissions`.
 5. **Public extension index.** PR #26 merged a Camera FX `v0.5.1` entry on 21 December,
-   but commit `3b3693a` removed it before 1.2.0; `main @ 50eb0f9`, `v1.3.0` and
+   but commit `3b3693a` removed it before 1.2.0; `main @ 6753a38`, `v1.5.0`, `v1.3.0` and
    `extensions-infrastructure @ 5fded19` still list only Webhook. The Camera FX repo and
    v0.6.0 release are public now. Re-adding the entry is a decision for Dolfijn; a new
-   entry must point at `v0.6.0` (`sidetone-camera-fx-0.6.0.zip`, sha256
-   `31d19465e073e3d3b9b610c242760f7b6393b8ab59f40c2ffc20827023ed520b`) or at a newer release
-   that includes the local panel-copy fix. We did not change the upstream index.
+   entry can point at `v0.6.0` (`sidetone-camera-fx-0.6.0.zip`, sha256
+   `31d19465e073e3d3b9b610c242760f7b6393b8ab59f40c2ffc20827023ed520b`) now, or at a newer
+   release that includes the panel-copy fix and the `feat/panel-host-requests` panel. The
+   change is prepared on local fork branch `feat/extensions-index-camera-fx` (not
+   pushed); see [INDEX-RE-ADD.md](INDEX-RE-ADD.md). We did not change the upstream index.
 
 Nothing in `Dolfijn004/Sidetone` main was changed directly; all host work is on
 the fork branch above.

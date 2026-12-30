@@ -57,17 +57,24 @@ network access.
 - **Version:** `0.6.0` (manifest, package, tag `v0.6.0`).
 - **Repo:** `GekkeTovie/sidetone-camera-fx` (public since 22 December 2026).
 - **Licence:** GPL-3.0-only (bundled OBS virtual camera module: GPL-2.0, libdshowcapture: LGPL-2.1).
-- **Target contract:** upstream `Dolfijn004/Sidetone` `main` at `50eb0f9` (24 Dec, after
+- **Target contract:** upstream `Dolfijn004/Sidetone` `main` at `6753a38` (`v1.5.0`, 30
+  Dec; the extension host files and index are unchanged since `50eb0f9` at 24 Dec, after
   the `v1.3.0` tag at `61562cb`) and `extensions-infrastructure` at `5fded19` (22 Dec,
   safe panel host API). PR #25 (panels, secrets, Test sound picker) and PR #26
   (Camera FX index entry) are merged. Commit `3b3693a` removed Camera FX from the public
-  index while it was in development; `main`, `v1.3.0` and `extensions-infrastructure`
-  still list only Webhook. SideTone 1.3.0 (`8fa3262`) shows an installed extension with
+  index while it was in development; `main`, `v1.5.0`, `v1.3.0` and
+  `extensions-infrastructure` still list only Webhook. SideTone 1.3.0 (`8fa3262`) shows an installed extension with
   a `panel` as a sidebar item under Deck and an `Open Camera FX` button in the detail
   dialog. The release manifest declares the sandboxed `panel` and every release zip
   includes `panel.html`. The local panel copy was updated on 26 Dec 2026 for the
   sidebar placement; the published 0.6.0 zip still has the earlier detail-dialog
   wording.
+- **Branch `feat/panel-host-requests`:** based on local `main` at `d0aae72`. It wires the
+  panel to the SideTone 1.3 `sidetone.*` host requests: Sound sync → Sound links
+  (library pages, draft preview, save/clear a link, open Per sound) and Advanced →
+  Default sound timing (`overlayOffsetMs`). Not released yet; version stays 0.6.0.
+  [docs/INDEX-RE-ADD.md](docs/INDEX-RE-ADD.md) holds the question and the prepared
+  index change for Dolfijn.
 - **Status:** version 0.6.0, package built and verified; tests green: `npm test`
   (`118 passed, 0 failed`), `npm run typecheck` pass, real host test against
   `extensions-infrastructure @ 5fded19` (`64 passed, 0 failed`; saved in
@@ -438,6 +445,10 @@ node scripts/sidetone-upstream-host-test.mjs
 SIDETONE_BRANCH_DIR=<checkout> node scripts/sidetone-branch-host-test.mjs
 ```
 
+Measured on 30 December 2026 on branch `feat/panel-host-requests`: `npm test` 125 pass,
+0 fail (includes `tests/real-panel-host13.test.mjs` 7 pass); `npm run typecheck` pass.
+The release zip is still v0.6.0 and was not rebuilt.
+
 Measured on 20-22 December 2026:
 
 - `npm test`: **118 tests, 118 pass, 0 fail** (includes extracting and running the
@@ -493,7 +504,7 @@ visibility proven with ffmpeg), a physical Stream Dock and a signed DLL/installe
 ## Open items
 
 1. Upstream host: PR #25 and PR #26 are merged. `extensions-infrastructure @ 5fded19`
-   (in `main @ 50eb0f9` and `v1.3.0`) has the sidebar panel, the safe panel API
+   (in `main @ 6753a38`, `v1.5.0`, `v1.3.0` and `50eb0f9`) has the sidebar panel, the safe panel API
    (`getSoundLibrary`, `saveChoice`, `saveSettings`, `testChoice`, `openChoiceForm`),
    error codes, secrets, dataDirectory and log channel. Still optional/open: enforced
    permission refusal and a public extension index entry.
@@ -502,11 +513,14 @@ visibility proven with ffmpeg), a physical Stream Dock and a signed DLL/installe
    itself is built and tested through DirectShow and the companion writer. A signed DLL
    and legal review of the GPL distribution remain before public release.
 3. Public extension index: the repo and v0.6.0 release are public, but the index on
-   `main`, `v1.3.0` and `extensions-infrastructure` still contains only Webhook.
-   Dolfijn removed Camera FX in `3b3693a` while it was in development; Merlijn/Dolfijn
-   must decide whether to re-add the entry (and whether to publish a new package with
-   the local panel-copy fix first). Releases `v0.2.0` through `v0.6.0` are on this repo.
-4. Camera FX panel: the local copy now points at SideTone's Extensions page; wiring the
-   panel to the new `sidetone.*` host requests is the next feature step, not needed for
-   0.6.0 compatibility.
+   `main @ 6753a38`, `v1.5.0`, `v1.3.0` and `extensions-infrastructure` still contains
+   only Webhook. Dolfijn removed Camera FX in `3b3693a` while it was in development;
+   Merlijn/Dolfijn must decide whether to re-add the entry (and whether to publish a new
+   package with the panel-copy fix and the bridge panel first). The index change for
+   v0.6.0 is prepared on local fork branch `feat/extensions-index-camera-fx` (not
+   pushed); see [docs/INDEX-RE-ADD.md](docs/INDEX-RE-ADD.md). Releases `v0.2.0` through
+   `v0.6.0` are on this repo.
+4. Camera FX panel: the panel is wired to the `sidetone.*` host requests on branch
+   `feat/panel-host-requests` (7 script tests pass, `npm test` 125 pass, typecheck pass).
+   It is not in a release zip yet.
 5. Physical Stream Dock test for the standalone dock-bridge mode.
